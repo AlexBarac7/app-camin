@@ -96,39 +96,39 @@ npm --prefix frontend run build
 docker compose up --build -d --wait
 ```
 
-Backend tests and frontend build run locally; Docker verification is described in
-README.md. A browser/screenshot tool is not available in the current environment;
-visual acceptance remains manual. Git fetch and fast-forward pull now succeed.
+Backend tests and the frontend build run locally. See
+[local development](docs/DEVELOPMENT.md) for Compose and PostgreSQL checks.
+Use an available browser for UI verification and report any manual device checks.
 Do not print resolved Compose configuration: it contains the shell-supplied password.
 
 ## 3. Layout
 - `.claude/skills/`: plan and build workflows.
 - `.claude/agents/`: planner and builder instructions.
 - `docs/agents/`: knowledge ledger, architecture, guide, and checker.
-- `CONTEXT.md`: project vocabulary once defined.
-- `frontend/`: technical status page and Vite API proxy.
-- `backend/src/modules/`: route modules; only `health/` exists initially.
+- `CONTEXT.md`: project brief and approved vocabulary.
+- `frontend/`: resident and operator screens, in-app guide, service worker and Vite API proxy.
+- `backend/src/modules/`: auth, health, laundry, admin and notification modules.
+- `backend/migrations/`: versioned PostgreSQL schema.
 - `backend/src/config.js`, `db.js`: configuration and PostgreSQL pool.
 - `compose.yaml`: development services and persistent database volume.
-- `docs/design/DESIGN.md`: minimal status-page guardrails.
+- `docs/design/`: UI guidance, screen registry and mockups.
 
 ## 4. Rules for this repo
 - The user selected the base setup without Team, ClickUp, or Slack addons.
-- Stack and technical health behavior were approved in conversation on 2026-11-12;
-  see Q-002, Q-003 and C-001. DECISIONS.md is deferred to the owner's next review.
-- Product terminology and business rules remain unconfirmed; no fabricated evidence.
+- See D-001 through D-005 for the stack and C-003 for the active health contract.
+- Use approved product terminology and rules from the ledger and `CONTEXT.md`.
 - Mark temporary product values as demonstrative. Do not seed invented business data.
 - PostgreSQL readiness has a total 4-second deadline.
-- Follow docs/design/DESIGN.md for the technical page; approve future product designs first.
+- Follow `docs/design/DESIGN.md` for existing UI and get approval for new product designs.
 
 ## 5. Release
-The default branch is `main`; a remote/upstream now exists. Railway is the intended
-future deployment target; production configuration and release process remain open.
+The default branch is `main`. Railway is the intended deployment target.
+Production configuration and release process remain open in Q-004.
 Commits, merges, pushes, tags, releases, and deployments require the user's authorization.
 
 ## 6. Definition of done
 - The ledger checker passes.
 - New documentation has no unresolved template placeholders.
 - Backend tests and frontend build pass; Compose/API/SQL checks are reported honestly.
-- Visual checks are manual until browser automation is available.
+- Verify UI changes in a browser when available and report physical-device checks separately.
 - New practices are candidate patterns; unknown facts are open questions.

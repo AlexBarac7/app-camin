@@ -4,6 +4,29 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Shorten and refresh repository documentation
+
+**Model:** GPT-6 (Codex).
+
+The owner asked to shorten the README and bring the technical documentation
+up to date. The README now covers the app's purpose, startup, environment
+variables, a short architecture diagram, implementation status and checks.
+The local development guide holds migration, test account, SMTP, Web Push and storage
+procedures. The architecture page describes the running modules, permissions
+and delivery flows. Updated the repository guide, screen registry and links
+in this journal that pointed to moved sections.
+
+Translated the design guide and screen registry into English. Reviewed other
+repository documentation for mixed-language prose. Preserved the project brief,
+interview, survey and quoted Romanian interface text as source material.
+
+Documented the invitation and SMTP flow in the README and credited the
+interview contacts using the names and roles supplied by the owner.
+
+Backend tests, the frontend build, ledger validation and the diff check
+passed. Verified relative documentation links and validated the Compose
+configuration in quiet mode.
+
 ## 2026-11-30 · Restore device alerts after signing back in
 
 **Model:** GPT-6 (Codex).
@@ -1150,8 +1173,8 @@ sessions, then commit, push and verify GitHub Actions before merging.
 **What I got** — The `sessions:cleanup` command reuses the PostgreSQL connection
 and deletes rows whose expiry is at or before the statement timestamp. It
 reports the number deleted, closes the connection and returns a nonzero exit
-code on failure. The [README](README.md#clean-up-expired-sessions) documents local
-and Compose usage.
+code on failure. See [local development](docs/DEVELOPMENT.md#clean-up-expired-sessions)
+for local and Compose usage.
 
 **What I did with it** — I opened PR #5 after the branch was pushed and merged
 it after checking the PR and its CI results.
@@ -1180,8 +1203,8 @@ activate an account, sign in, see their email and sign out. Invitations
 are single-use and expire after 48 hours. Account creation and invitation
 consumption share one transaction. Sessions expire after 24 hours.
 PostgreSQL stores token digests and scrypt password hashes. The
-[README](README.md#local-resident-access) records the commands and
-[D-006](docs/agents/DECISIONS.md#d-006--activate-local-resident-accounts-by-invitation)
+[development guide](docs/DEVELOPMENT.md#local-resident-access) records the commands and
+[D-006](docs/agents/DECISIONS-SUPERSEDED.md#d-006--activate-local-resident-accounts-by-invitation)
 records the approved access rules.
 
 **What I did with it** — I ran the flow myself in a separate Compose preview
@@ -1214,7 +1237,7 @@ driver. It applies numbered SQL files in order and records the filename and
 SHA-256 checksum of each applied migration. Each file and its history entry
 commit together. A PostgreSQL advisory lock prevents concurrent applications,
 and a separate status command reads the history without changing the database.
-The [README](README.md#postgresql-migrations) documents the Compose commands
+The [development guide](docs/DEVELOPMENT.md#postgresql-migrations) documents the Compose commands
 and shows how to recover from a failed migration.
 
 **What I did with it** — I chose manual execution through Docker Compose,
@@ -1311,7 +1334,8 @@ Initialize the project, choose the stack with the owner, and provide an implemen
 2. Selected React, Tailwind CSS, and Vite for the frontend. Selected Node.js,
    Express, REST, and PostgreSQL for the backend. Selected Docker and Compose for local development.
 3. Delivered an implementation proposal covering the technical foundation and the order of future product work.
-   The [README roadmap](README.md#indicative-roadmap) records the project's staged approach.
+   The [original README roadmap](https://github.com/AlexBarac7/app-camin/blob/a63130c/README.md#indicative-roadmap)
+   records the project's staged approach.
 4. Implemented the foundation with separate frontend and backend directories, a status page, liveness
    and readiness endpoints, and a local PostgreSQL service. Git dates the foundation commit
    `a63130c` to 2026-11-12.

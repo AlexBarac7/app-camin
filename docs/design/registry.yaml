@@ -1,52 +1,52 @@
-# Propunere pentru inventarul de design al funcțiilor existente din README.md.
+# Proposed design registry for implemented screens.
 version: 1
 status: proposed
-source: README.md
+source: frontend/src
 screens:
   - id: DS-001
-    title: Bun venit și autentificare
+    title: Welcome and sign-in
     area: access
     kind: page
     routes: [/, /autentificare]
 
   - id: DS-002
-    title: Solicită acces
+    title: Request access
     area: access
     kind: form
     parents: [DS-001]
 
   - id: DS-003
-    title: Activează contul
+    title: Activate account
     area: access
     kind: page
     routes: [/activeaza]
 
   - id: DS-004
-    title: Am uitat parola
+    title: Forgot password
     area: access
     kind: page
     routes: [/am-uitat-parola]
 
   - id: DS-005
-    title: Resetează parola
+    title: Reset password
     area: access
     kind: page
     routes: [/reseteaza-parola]
 
   - id: DS-006
-    title: Resurse
+    title: Resources
     area: resident
     kind: page
     routes: [/resurse]
 
   - id: DS-007
-    title: Inventarul unei încăperi
+    title: Room inventory
     area: resident
     kind: page
     routes: [/spalatorie/1, /spalatorie/2, /spalatorie/uscatorie]
 
   - id: DS-008
-    title: Calendarul echipamentului și rezervarea unui interval
+    title: Equipment calendar and Reservations
     area: resident
     kind: panel
     parents: [DS-007]
@@ -55,85 +55,103 @@ screens:
       status: draft
 
   - id: DS-009
-    title: Sesizările mele
+    title: My maintenance reports
     area: resident
     kind: page
     routes: [/sesizari]
 
   - id: DS-010
-    title: Sesizare nouă pentru o cameră sau un spațiu comun
+    title: Report an issue in a room or shared space
     area: resident
     kind: form
     parents: [DS-009]
 
   - id: DS-011
-    title: Semnalează o defecțiune
+    title: Report an equipment fault
     area: resident
     kind: form
     parents: [DS-007]
 
   - id: DS-012
-    title: Vizualizarea fotografiei din sesizare
+    title: Report photo viewer
     area: maintenance
     kind: dialog
     parents: [DS-009, DS-016]
 
   - id: DS-013
-    title: Notificări și alerte pe dispozitiv
+    title: Notifications and device alerts
     area: resident
     kind: page
     routes: [/notificari]
 
   - id: DS-014
-    title: Contul meu
+    title: My account
     area: resident
     kind: page
     routes: [/cont]
 
   - id: DS-015
-    title: Gestionează echipamentele
+    title: Manage equipment
     area: operations
     kind: page
     routes: [/admin/echipamente]
 
   - id: DS-016
-    title: Sesizări de întreținere pentru operatori
+    title: Operator maintenance reports
     area: operations
     kind: page
     routes: [/admin/sesizari]
 
   - id: DS-017
-    title: Istoricul rezervărilor
+    title: Reservation history
     area: operations
     kind: page
     routes: [/admin/rezervari]
 
   - id: DS-018
-    title: Cereri de acces și roluri
+    title: Access requests and roles
     area: admin
     kind: page
     routes: [/admin/cereri-acces]
 
   - id: DS-019
-    title: Baza de date
+    title: Database
     area: admin
     kind: page
     routes: [/admin/baza-de-date]
 
   - id: DS-020
-    title: Starea serviciilor
+    title: Service status
     area: admin
     kind: page
     routes: [/admin/stare-servicii]
 
   - id: DS-021
-    title: Ghid de utilizare
+    title: Usage guide
     area: resident
     kind: page
     routes: [/ghid-de-utilizare]
 
   - id: DS-022
-    title: Bun venit la prima autentificare după activarea contului
+    title: Welcome after account activation
     area: access
     kind: panel
     parents: [DS-001]
+
+  - id: DS-023
+    title: Statistics
+    area: operations
+    kind: page
+    routes: [/admin/statistici]
+
+  - id: DS-024
+    title: Usage rules
+    area: operations
+    kind: form
+    parents: [DS-017]
+
+  - id: DS-025
+    title: Resident announcements
+    area: operations
+    kind: panel
+    parents: [DS-013]
