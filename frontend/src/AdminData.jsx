@@ -16,13 +16,14 @@ export function AdminNav({ current, role }) {
   const links = [
     ['/admin/stare-servicii', 'Starea serviciilor'],
     ['/admin/rezervari', 'Rezervări'],
+    ['/admin/statistici', 'Statistici'],
     ['/admin/baza-de-date', 'Baza de date'],
     ['/admin/cereri-acces', 'Cereri de acces'],
   ];
   return (
     <nav lang="ro" aria-label="Administrare" className="flex flex-wrap gap-x-5 gap-y-2">
       <a href="/cont" className="rounded py-1 underline focus-visible:outline-2 focus-visible:outline-offset-2">Contul meu</a>
-      {links.filter(([href]) => role === 'admin' || href === '/admin/rezervari').map(([href, label]) => (
+      {links.filter(([href]) => role === 'admin' || ['/admin/rezervari', '/admin/statistici'].includes(href)).map(([href, label]) => (
         <a key={href} href={href} aria-current={href === current ? 'page' : undefined}
           className="rounded py-1 underline focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:font-bold">
           {label}
@@ -110,14 +111,15 @@ function cellValue({ name, type, render }, row) {
   return render ? render(row) : type === 'timestamptz' ? formatDate(row[name]) : row[name] ?? '—';
 }
 
-function DataTable({ label, columns, rows }) {
+function DataTable({ label, columns, rows, compact = false }) {
+  const padding = compact ? 'px-2 py-3' : 'px-4 py-3';
   return (
     <div tabIndex={0} role="region" aria-label={label}
       className="overflow-x-auto rounded-lg border border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2">
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-100">
           <tr>{columns.map(({ name, label, type }) => (
-            <th key={name} scope="col" className="px-4 py-3">
+            <th key={name} scope="col" className={padding}>
               {label ?? name}
               {type && <span className="block font-normal text-slate-600">{type}</span>}
             </th>
@@ -126,7 +128,9 @@ function DataTable({ label, columns, rows }) {
         <tbody>{rows.map(row => (
           <tr key={row.id ?? row.version} className="border-t border-slate-200">
             {columns.map(column => (
-              <td key={column.name} className="min-w-24 px-4 py-3 align-top">{cellValue(column, row)}</td>
+              <td key={column.name} className={padding + (compact ? ' align-top' : ' min-w-24 align-top')}>
+                {cellValue(column, row)}
+              </td>
             ))}
           </tr>
         ))}</tbody>
@@ -387,12 +391,120 @@ function AdminDatabase({ path, authorized }) {
   );
 }
 
+const statisticsRooms = [
+  ['', 'Toate încăperile'],
+  ['1', 'Spălătoria 1'],
+  ['2', 'Spălătoria 2'],
+  ['uscatorie', 'Uscătoria'],
+];
+const minuteFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 1 });
+const formatMinutes = minutes => minutes > 0 && minutes < 0.05 ? '< 0,1' : minuteFormat.format(minutes);
+const rankingColumns = [
+  { name: 'email', label: 'E-mail', render: row => <span className="break-all">{row.email}</span> },
+  { name: 'washerMinutes', label: 'Spălare (min)', render: row => formatMinutes(row.washerMinutes) },
+  { name: 'dryerMinutes', label: 'Uscare (min)', render: row => formatMinutes(row.dryerMinutes) },
+  { name: 'totalMinutes', label: 'Total (min)', render: row => <strong>{formatMinutes(row.totalMinutes)}</strong> },
+];
+
+function HourlyUsage({ rows, room, onRoomChange }) {
+  const minutesByHour = Array(24).fill(0);
+  for (const row of rows) {
+    if (!room || row.room === room) minutesByHour[row.hour] += row.minutes;
+  }
+  const maxMinutes = Math.max(...minutesByHour);
+
+  return (
+    <section className="grid gap-3" aria-labelledby="usage-heading">
+      <h2 id="usage-heading" className="text-xl font-semibold">Utilizare pe ore</h2>
+      <label className="grid w-full max-w-xs gap-1">
+        Încăpere
+        <select className={control} value={room} onChange={event => onRoomChange(event.target.value)}>
+          {statisticsRooms.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+        </select>
+      </label>
+      {maxMinutes ? (
+        <ul aria-label="Minute de utilizare confirmată pe ore" className="grid gap-2 text-sm">
+          {minutesByHour.map((minutes, hour) => (
+            (minutes > 0 || (hour >= 8 && hour < 20)) && (
+              <li key={hour} className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-2 tabular-nums">
+                <span>{String(hour).padStart(2, '0')}:00</span>
+                <span aria-hidden="true" className="h-3 overflow-hidden rounded bg-slate-100">
+                  <span className="block h-full rounded bg-[#426C59]" style={{ width: 100 * minutes / maxMinutes + '%' }} />
+                </span>
+                <span className="min-w-16 text-right">{formatMinutes(minutes)} min</span>
+              </li>
+            )
+          ))}
+        </ul>
+      ) : <p role="status">Nu există utilizare confirmată pentru selecția curentă.</p>}
+    </section>
+  );
+}
+
+function AdminStatistics({ path, authorized }) {
+  const [period, setPeriod] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [room, setRoom] = useState('');
+  const query = period ? '?' + new URLSearchParams(period) : '';
+  const result = useData(authorized.allowed ? '/api/admin/statistics' + query : null);
+  const selected = draft ?? result.data?.period;
+  const applyPeriod = event => {
+    event.preventDefault();
+    if (selected.from === period?.from && selected.to === period.to) {
+      result.reload();
+    } else {
+      setPeriod(selected);
+    }
+  };
+  const dateFilters = (
+    <form className="flex flex-wrap items-end gap-3" onSubmit={applyPeriod}>
+      <label className="grid gap-1">
+        De la
+        <input className={control} type="date" value={selected?.from ?? ''} max={selected?.to}
+          required disabled={!selected}
+          onChange={event => setDraft({ ...selected, from: event.target.value })} />
+      </label>
+      <label className="grid gap-1">
+        Până la
+        <input className={control} type="date" value={selected?.to ?? ''} min={selected?.from}
+          required disabled={!selected}
+          onChange={event => setDraft({ ...selected, to: event.target.value })} />
+      </label>
+      <button className={control} disabled={!selected?.from || !selected.to}>Aplică perioada</button>
+    </form>
+  );
+  const data = result.data;
+
+  return (
+    <DataPage title="Statistici" path={path} result={result} authorized={authorized} controls={dateFilters}>
+      {data && <>
+        <HourlyUsage rows={data.hourlyUsage} room={room} onRoomChange={setRoom} />
+        <section className="grid gap-3" aria-labelledby="ranking-heading">
+          <h2 id="ranking-heading" className="text-xl font-semibold">Clasamentul rezidenților</h2>
+          {data.ranking.length ? (
+            <DataTable label="Clasamentul rezidenților după utilizarea confirmată" columns={rankingColumns} compact
+              rows={data.ranking.map(row => ({ ...row, id: row.email }))} />
+          ) : <p>Nu există utilizare confirmată în perioada selectată.</p>}
+        </section>
+        <section className="grid gap-2" aria-labelledby="maintenance-heading">
+          <h2 id="maintenance-heading" className="text-xl font-semibold">Timp mediu de rezolvare</h2>
+          {data.maintenance.resolvedCount ? (
+            <p><strong>{formatMinutes(data.maintenance.averageMinutes)} min</strong> · Sesizări rezolvate: {data.maintenance.resolvedCount}</p>
+          ) : <p>Nicio sesizare rezolvată în perioada selectată.</p>}
+        </section>
+      </>}
+    </DataPage>
+  );
+}
+
 export default function AdminData({ path }) {
   const access = useData('/api/auth/session');
+  const statistics = path === '/admin/statistici';
   const reservations = path === '/admin/rezervari';
   const role = access.data?.role;
-  const allowed = role === 'admin' || (reservations && role === 'administrator');
+  const allowed = role === 'admin' || ((reservations || statistics) && role === 'administrator');
   const authorized = { ...access, allowed, denied: access.denied || (Boolean(role) && !allowed) };
+  if (statistics) return <AdminStatistics path={path} authorized={authorized} />;
   return reservations ? <AdminReservations path={path} authorized={authorized} />
     : <AdminDatabase path={path} authorized={authorized} />;
 }

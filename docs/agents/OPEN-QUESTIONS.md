@@ -22,6 +22,7 @@
 - Q-011 · What happens to reservations when equipment is marked defective? · _answered_
 - Q-012 · When is equipment restored in time to notify a resident? · _answered_
 - Q-015 · What quota information should residents see? · _answered_
+- Q-016 · How are operator statistics calculated? · _answered_
 
 ### [Laundry reports](questions/laundry-reports.md)
 - Q-013 · How should residents report laundry equipment faults? · _answered_
@@ -196,3 +197,18 @@
   cancellation or early finish and warn if the selected duration is over quota.
 - **Confirmed:** 2026-11-29
 - **Decision:** [D-040](decisions/laundry-decisions.md#d-040--show-residents-their-quota-in-the-equipment-calendar).
+
+## Q-016 · How are operator statistics calculated?
+- **Status:** answered
+- **Who answers:** Project owner
+- **Answer:** Show statistics to Admin and Administrator using a common period
+  that defaults to seven local calendar days, including today. Count only
+  confirmed laundry use in the two laundry rooms and drying room. Measure from
+  start confirmation to the end of use, including an early finish or equipment
+  interruption, and clip to elapsed time in the selected period. Exclude
+  handover. Group the minutes by local hour and room, and rank residents by
+  total minutes with separate washer and dryer totals. Average the elapsed
+  time from submission to operator resolution for all maintenance reports
+  resolved during the period, including rooms and shared spaces.
+- **Evidence:** The owner approved the statistics plan on 2026-11-29.
+- **Confirmed:** 2026-11-29

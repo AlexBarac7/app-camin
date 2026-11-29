@@ -215,6 +215,7 @@ function Account({ account }) {
             <a className="underline" href="/admin/echipamente">Gestionează echipamentele</a>
             <a className="underline" href={operatorReportsPath}>Sesizări de întreținere</a>
             <a className="underline" href="/admin/rezervari">Istoricul rezervărilor</a>
+            <a className="underline" href="/admin/statistici">Statistici</a>
             {account.role === 'admin' && <>
               <a className="underline" href="/admin/stare-servicii">Starea serviciilor</a>
               <a className="underline" href="/admin/baza-de-date">Baza de date</a>

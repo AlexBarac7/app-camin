@@ -542,10 +542,15 @@ For an email check, use [Mailpit](#test-invitation-email-locally) with a test
 account that has no registered push devices and check for one matching email
 and one in-app notice.
 
+## Statistici
+
+Admin și Administrator deschid **Contul meu → Statistici**. Pagina afișează
+utilizarea confirmată pe ore, clasamentul rezidenților și timpul mediu de
+rezolvare a sesizărilor. Perioada implicită include ziua curentă și cele șase
+zile anterioare, în fusul `Europe/Bucharest`.
+
 ## Roadmap
 - Define configurable resource rules, including quiet hours and approved exceptions.
-- Add administrator announcements with optional read acknowledgement and
-  usage and maintenance statistics. [Project brief](CONTEXT.md)
 - Prepare production configuration and a release procedure for Railway,
   including the production object store for photos.
   Verify the live app and demonstrate at least 10 resident accounts and 20

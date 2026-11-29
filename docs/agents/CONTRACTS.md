@@ -12,6 +12,7 @@
 - C-001 · Technical health API · provided · _superseded-by C-002_
 - C-002 · Authorized service status and internal readiness · provided · _superseded-by C-003_
 - C-003 · Admin service status and internal readiness · provided
+- C-004 · Operator statistics · provided
 
 ## Provided
 
@@ -63,6 +64,24 @@
 - **Evidence:** Owner approved the Admin-only technical pages and local test
   Admin exception.
 - **Confirmed:** 2026-11-26
+
+### C-004 · Operator statistics
+- **Status:** approved
+- **Interface:** `GET /api/admin/statistics` accepts either no dates or both
+  `from` and `to` as inclusive `YYYY-MM-DD` dates in `Europe/Bucharest`.
+  The default is today and the preceding six calendar days. Invalid ranges
+  return 400. Missing or expired sessions return 401 and authenticated residents
+  receive 403. Admin and Administrator receive 200 with `period` (the effective
+  `from` and `to`), `hourlyUsage` (rows of `room`, local `hour`, `minutes`),
+  `ranking` (rows of `email`, `washerMinutes`, `dryerMinutes`, `totalMinutes`
+  in descending total order), and `maintenance` (`resolvedCount` and
+  `averageMinutes`). Empty series are arrays with no rows. When no reports
+  were resolved, `averageMinutes` is null. Responses use `Cache-Control: no-store`.
+- **Consumers:** frontend/src/AdminData.jsx and
+  backend/test-integration/reservations.integration.js.
+- **Evidence:** The owner approved the statistics implementation plan and the
+  reporting definitions in [Q-016](OPEN-QUESTIONS.md#q-016--how-are-operator-statistics-calculated).
+- **Confirmed:** 2026-11-29
 
 ## Consumed
 

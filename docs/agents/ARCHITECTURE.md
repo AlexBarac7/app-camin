@@ -27,6 +27,9 @@ Service status and readiness behavior is owned by [C-003](CONTRACTS.md#c-003--ad
 Admin and Administrator can inspect reservation history. Admin can also
 inspect paginated equipment, reservation and migration data. The admin module
 checks permission on every request and selects explicit columns from fixed queries.
+Admin and Administrator also access [C-004](CONTRACTS.md#c-004--operator-statistics)
+from the Statistics page. One PostgreSQL statement builds the laundry and
+maintenance aggregates from Reservation and report records.
 
 Migration 013 adds access requests and their in-app notices. Request creation
 and approval serialize per normalized email with account activation. The applicant

@@ -8,6 +8,7 @@ import {
 import { transaction } from '../../db.js';
 import { correctStrike, maxStrikeWindowDays, maxSuspensionHours } from '../laundry/reservation-attendance.js';
 import { residenceZone, validDay } from '../laundry/reservation-rules.js';
+import { readStatistics } from './statistics.js';
 
 const pageSize = 25;
 const columnTypes = { 20: 'bigint', 23: 'integer', 25: 'text', 1184: 'timestamptz' };
@@ -199,6 +200,14 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
       ORDER BY reservation.starts_at DESC, reservation.id DESC
       LIMIT $5 OFFSET $6`, [machineId, day, status, residenceZone, pageSize + 1, (page - 1) * pageSize, reservationId]);
     res.json({ ...pageResult(rows, page), items: rows.slice(0, pageSize) });
+  });
+
+  router.get('/statistics', operator, async (req, res) => {
+    const { from, to } = req.query;
+    if ((from !== undefined || to !== undefined) && (!validDay(from) || !validDay(to) || from > to)) {
+      return res.status(400).json({ message: 'Perioada selectată nu este validă.' });
+    }
+    res.json(await readStatistics(database, from, to));
   });
 
   router.get('/database/:table', authorize, async (req, res) => {

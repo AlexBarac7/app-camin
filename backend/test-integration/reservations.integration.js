@@ -1774,3 +1774,119 @@ test('daily and simultaneous laundry Reservation limits', async t => {
     });
   });
 });
+
+test('operator statistics on disposable PostgreSQL', async t => {
+  assert.equal(process.env.PGDATABASE, 'app_camin_reservations_test');
+  const db = createDatabase(loadDatabaseConfig());
+  t.after(() => db.close());
+  await runMigrations(db, fileURLToPath(new URL('../migrations/', import.meta.url)), 'apply');
+  const server = createApp(db).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/admin/statistics';
+
+  async function account(label, admin = false, operator = false) {
+    const email = 'stats-' + label + '@example.test';
+    const token = newToken();
+    const { rows: [existingAdmin] } = admin
+      ? await db.query('SELECT id FROM users WHERE can_view_service_status')
+      : { rows: [] };
+    const { id } = existingAdmin ?? (await db.query(`
+      INSERT INTO users (email, password_hash, can_view_service_status, can_manage_equipment)
+      VALUES ($1, 'fixture', $2, $3) RETURNING id`, [email, admin, operator])).rows[0];
+    await db.query('INSERT INTO sessions (user_id, token_hash) VALUES ($1, $2)', [id, tokenHash(token)]);
+    return { id, email, cookie: 'camin_session=' + token };
+  }
+
+  const admin = await account('admin', true);
+  const operator = await account('operator', false, true);
+  const first = await account('first');
+  const second = await account('second');
+  const get = (query = '', account = operator) =>
+    fetch(endpoint + query, { headers: account ? { cookie: account.cookie } : {} });
+  const period = '?from=2025-05-12&to=2025-05-12';
+
+  await t.test('requires a current Admin or Administrator session', async () => {
+    assert.equal((await get(period, null)).status, 401);
+    assert.equal((await get(period, first)).status, 403);
+    for (const account of [admin, operator]) {
+      const response = await get(period, account);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    }
+  });
+
+  await t.test('validates dates and defaults to seven local calendar days', async () => {
+    for (const query of ['?from=2025-05-12', '?from=2025-02-30&to=2025-05-12',
+      '?from=2025-05-13&to=2025-05-12', period + '&from=2025-05-12']) {
+      assert.equal((await get(query)).status, 400);
+    }
+    const { rows: [expected] } = await db.query(`
+      SELECT (day - 6)::text AS "from", day::text AS "to"
+      FROM (SELECT (now() AT TIME ZONE 'Europe/Bucharest')::date AS day) AS local_date`);
+    const response = await get();
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).period, expected);
+    assert.deepEqual(await (await get(period)).json(), {
+      period: { from: '2025-05-12', to: '2025-05-12' },
+      hourlyUsage: [], ranking: [], maintenance: { resolvedCount: 0, averageMinutes: null },
+    });
+  });
+
+  const { rows: [machines] } = await db.query(`
+    SELECT min(id) FILTER (WHERE room = '1' AND type = 'washer') AS washer,
+           min(id) FILTER (WHERE room = '2' AND type = 'dryer') AS room_dryer,
+           min(id) FILTER (WHERE room = 'uscatorie') AS dryer
+    FROM laundry_machines`);
+  const at = (time, day = '12') => '2025-05-' + day + 'T' + time + ':00+03:00';
+  async function reserve(user, machine, start, confirmed, useEnd, { cancelled, finished, reason } = {}) {
+    await db.query(`
+      INSERT INTO laundry_reservations
+        (user_id, machine_id, starts_at, confirmed_at, use_ends_at, ends_at,
+         cancelled_at, finished_at, original_ends_at, cancellation_reason)
+      VALUES ($1, $2, $3, $4, $5, $5::timestamptz + interval '10 minutes',
+        $6, $7, $8, $9)`,
+    [user.id, machine, start, confirmed, useEnd, cancelled, finished && useEnd, finished, reason]);
+  }
+
+  await t.test('splits confirmed minutes by local hour and ranks residents by those minutes', async () => {
+    await reserve(first, machines.washer, at('10:45'), at('10:50'), at('11:20'), { finished: at('12:00') });
+    await reserve(first, machines.dryer, at('11:15'), at('11:15'), at('12:15'), { cancelled: at('11:45') });
+    await reserve(second, machines.room_dryer, at('23:45', '11'), at('23:50', '11'), at('00:15'));
+    await reserve(second, machines.washer, at('13:00'), null, at('14:00'),
+      { cancelled: at('13:10'), reason: 'Neprezentare' });
+    await reserve(second, machines.washer, at('14:00'), null, at('15:00'));
+    await reserve(second, machines.washer, at('15:00'), null, at('16:00'), { cancelled: at('14:55') });
+
+    const response = await get(period);
+    assert.equal(response.status, 200);
+    const { hourlyUsage, ranking } = await response.json();
+    assert.deepEqual(hourlyUsage, [
+      { room: '1', hour: 10, minutes: 10 },
+      { room: '1', hour: 11, minutes: 20 },
+      { room: '2', hour: 0, minutes: 15 },
+      { room: 'uscatorie', hour: 11, minutes: 30 },
+    ]);
+    assert.deepEqual(ranking, [
+      { email: first.email, washerMinutes: 30, dryerMinutes: 30, totalMinutes: 60 },
+      { email: second.email, washerMinutes: 0, dryerMinutes: 15, totalMinutes: 15 },
+    ]);
+  });
+
+  await t.test('averages all maintenance locations by the date of resolution', async () => {
+    await db.query(`
+      INSERT INTO laundry_reports (resident_id, machine_id, category, location_type, report_location,
+        description, created_at, taken_at, resolved_at, resolved_revision, verified_at)
+      VALUES
+        ($1, $2, 'laundry-equipment', NULL, NULL, 'Equipment fixture', $3, $3, $4, 0, $5),
+        ($1, NULL, 'plumbing', 'room', 'Fixture room', 'Room fixture', $6, $6, $7, NULL, NULL),
+        ($1, NULL, 'cleaning', 'shared', 'Fixture hall', 'Hall fixture', $8, $8, $9, NULL, NULL),
+        ($1, NULL, 'cleaning', 'shared', 'Fixture hall', 'Open fixture', $8, NULL, NULL, NULL, NULL),
+        ($1, NULL, 'cleaning', 'shared', 'Fixture hall', 'Later resolution', $8, $8, $5, NULL, NULL)`,
+    [first.id, machines.washer, at('22:00', '11'), at('00:00'), at('00:00', '13'),
+      at('09:00'), at('10:00'), at('10:00'), at('13:00')]);
+    const response = await get(period);
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).maintenance, { resolvedCount: 3, averageMinutes: 120 });
+  });
+});
