@@ -128,6 +128,24 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
     res.sendStatus(204);
   });
 
+  router.get('/reservation-usage-quotas', operator, async (_req, res) => {
+    const { rows: [quotas] } = await database.query(`
+      SELECT washer_quota_minutes AS "washerMinutes", dryer_quota_minutes AS "dryerMinutes"
+      FROM laundry_attendance_policy`);
+    res.json(quotas);
+  });
+
+  router.put('/reservation-usage-quotas', operator, write, json({ limit: '1kb' }), async (req, res) => {
+    const { washerMinutes, dryerMinutes } = req.body ?? {};
+    if (![washerMinutes, dryerMinutes].every(minutes => Number.isInteger(minutes) && minutes > 0 && minutes <= 2147483647)) {
+      return res.status(400).json({ message: 'Introdu un număr întreg pozitiv de minute pentru fiecare cotă.' });
+    }
+    await database.query(`
+      UPDATE laundry_attendance_policy SET washer_quota_minutes = $1, dryer_quota_minutes = $2`,
+    [washerMinutes, dryerMinutes]);
+    res.sendStatus(204);
+  });
+
   router.put('/reservation-attendance-policy', operator, write, json({ limit: '1kb' }), async (req, res) => {
     const { strikeWindowDays, suspensionHours } = req.body ?? {};
     if (!Number.isInteger(strikeWindowDays) || strikeWindowDays < 1 || strikeWindowDays > maxStrikeWindowDays ||

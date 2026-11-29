@@ -44,7 +44,7 @@ async function saveAnswer(client, offerId, userId, action) {
   const { rows: [{ now: acceptedAt }] } = await client.query('SELECT clock_timestamp() AS now');
   if (offer.expires_at <= acceptedAt || offer.use_ends_at <= acceptedAt) return [409];
   const startsAt = new Date(Math.max(+offer.starts_at, +acceptedAt));
-  const conflict = await reservationLimitConflict(client, userId, machine, startsAt, offer.ends_at,
+  const conflict = await reservationLimitConflict(client, userId, machine, startsAt, offer.use_ends_at, offer.ends_at,
     offer.original_reservation_id);
   if (conflict) return conflict;
   const { rows: [reservation] } = await client.query(`

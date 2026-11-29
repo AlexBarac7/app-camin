@@ -491,6 +491,20 @@ start frees a daily slot. A no-show consumes one slot. A resumed Reservation
 and its original count together as one. If a pre-start cancellation freed a
 slot and the resident has already filled it, the app can refuse the return offer.
 
+### Rolling laundry usage quotas
+
+Migration 029 adds per-resident starting quotas of 1,800 minutes for washers
+and 2,400 minutes for dryers. The app checks every affected 168-hour window
+when booking from the calendar or accepting a Live-queue or restoration offer.
+Each booking counts the planned usage time, excluding handover. A cancellation
+before use releases the planned minutes, and **Încheie** releases the unused
+minutes. A no-show counts as zero usage minutes. Closing-time use counts toward
+the quota. Admin and Administrator can change both values in **Rezervări →
+Cote pe 7 zile, per rezident**. Saved Reservations remain valid after a change.
+The equipment calendar shows residents the configured quota for that equipment
+type. Select a start time to see the longest usage duration that fits the quota
+for one Reservation. The form warns when the chosen duration exceeds it.
+
 ## Laundry attendance
 
 New calendar Reservations get an in-app reminder ten minutes before start
@@ -529,9 +543,7 @@ account that has no registered push devices and check for one matching email
 and one in-app notice.
 
 ## Roadmap
-- Define rolling fair-use quotas and configurable resource rules, including
-  quiet hours and approved exceptions. Test the quota window, cancellations
-  and concurrent requests. [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15)
+- Define configurable resource rules, including quiet hours and approved exceptions.
 - Add administrator announcements with optional read acknowledgement and
   usage and maintenance statistics. [Project brief](CONTEXT.md)
 - Prepare production configuration and a release procedure for Railway,

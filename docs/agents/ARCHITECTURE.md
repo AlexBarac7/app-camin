@@ -78,8 +78,7 @@ See README.md for verified local commands. Compose uses development servers;
 frontend npm run build produces static assets. Railway is a future target only.
 
 ## Boundaries
-Rolling seven-day quotas remain outside the current implementation. Email fallback covers the
-end-of-use reminder. Railway is a future deployment target.
+Email fallback covers the end-of-use reminder. Railway is a future deployment target.
 
 Migration 006 adds the independent equipment permission, the reservation linked
 to a pending inspection and the cancellation reason. Equipment changes lock
@@ -152,3 +151,18 @@ restoration offers check the local day and equipment type under the existing
 resident lock. Accepted restoration links group replacement Reservations with
 their originals for the daily count. Admin and Administrator can change the
 limit from the existing Reservation history page.
+
+Migration 029 adds separate rolling usage quotas for washers and dryers. The
+same resident lock protects the quota check for all three booking paths. The
+check sums overlapping usage minutes in affected 168-hour windows, using the
+updated usage end for early finishes and the cancellation time for interrupted
+cycles. It skips pre-start cancellations and no-shows.
+
+The authenticated equipment calendar includes the configured quota for the
+equipment type. When a resident selects a start time, the calendar requests a
+quota preview scoped to the current account. The backend generates valid
+cycle ends from the existing booking rules and evaluates them in one query,
+sharing the same rolling-window calculation with Reservation creation. The
+preview is advisory. Booking still checks the quota inside its transaction.
+Calendar refreshes after cancelling or finishing a Reservation also refresh
+the preview when the resident selects a start time.

@@ -1,7 +1,8 @@
 import { residenceZone } from './reservation-rules.js';
+import { noShowCancellationReason } from './reservation-attendance.js';
 
 // Check after taking the resident lock used by the suspension check, before inserting.
-export async function reservationLimitConflict(client, userId, machine, startsAt, endsAt, originalId = null) {
+export async function reservationLimitConflict(client, userId, machine, startsAt, useEndsAt, endsAt, originalId = null) {
   const { rows: [result] } = await client.query(`
     WITH RECURSIVE local_day AS (
       SELECT ($3::timestamptz AT TIME ZONE $5)::date AS day
@@ -46,5 +47,65 @@ export async function reservationLimitConflict(client, userId, machine, startsAt
     const limit = result.daily_limit === 1 ? 'o rezervare' : `${result.daily_limit} rezervări`;
     return [409, { message: `Ai atins limita de ${limit} pentru ziua selectată.` }];
   }
-  return null;
+  return usageQuotaConflict(client, userId, machine.type, startsAt, useEndsAt);
+}
+
+async function usageQuotaConflict(client, userId, type, startsAt, useEndsAt) {
+  const { availableUntil } = await quotaAvailability(client, userId, type, startsAt, [useEndsAt]);
+  if (availableUntil) return null;
+  const use = type === 'washer' ? 'spălare' : 'uscare';
+  return [409, { message: `Intervalul depășește cota de ${use} pe 7 zile.` }];
+}
+
+export async function quotaAvailability(database, userId, type, startsAt, usageEnds) {
+  // Usage can peak as the window's left edge meets a usage start or its right
+  // edge meets a usage end. Check these points and each affected range's edges.
+  const { rows: [result] } = await database.query(`
+    WITH candidates AS (
+      SELECT DISTINCT use_ends_at FROM unnest($4::timestamptz[]) AS ends(use_ends_at)
+    ), policy AS (
+      SELECT $3::timestamptz AS starts_at,
+             interval '168 hours' AS span,
+             CASE WHEN $2 = 'washer' THEN washer_quota_minutes ELSE dryer_quota_minutes END AS quota_minutes
+      FROM laundry_attendance_policy
+    ), usage AS (
+      SELECT reservation.starts_at, least(reservation.use_ends_at, reservation.cancelled_at) AS use_ends_at
+      FROM laundry_reservations reservation
+      JOIN laundry_machines machine ON machine.id = reservation.machine_id
+      CROSS JOIN policy
+      WHERE reservation.user_id = $1 AND machine.type = $2
+        AND reservation.starts_at < (SELECT max(use_ends_at) FROM candidates) + policy.span
+        AND least(reservation.use_ends_at, reservation.cancelled_at) > policy.starts_at - policy.span
+        AND least(reservation.use_ends_at, reservation.cancelled_at) > reservation.starts_at
+        AND reservation.cancellation_reason IS DISTINCT FROM $5
+    ), window_starts AS (
+      SELECT starts_at AS boundary FROM usage
+      UNION
+      SELECT usage.use_ends_at - policy.span FROM usage CROSS JOIN policy
+      UNION
+      SELECT starts_at FROM policy
+      UNION
+      SELECT starts_at - span FROM policy
+      UNION
+      SELECT use_ends_at - span FROM candidates CROSS JOIN policy
+      UNION
+      SELECT use_ends_at FROM candidates
+    ), window_usage AS (
+      SELECT boundary, coalesce(sum(least(usage.use_ends_at, boundary + policy.span) -
+        greatest(usage.starts_at, boundary)) FILTER (WHERE usage.starts_at IS NOT NULL), interval '0') AS used
+      FROM window_starts CROSS JOIN policy
+      LEFT JOIN usage ON usage.starts_at < boundary + policy.span AND usage.use_ends_at > boundary
+      GROUP BY boundary
+    )
+    SELECT quota_minutes AS "quotaMinutes", (
+      SELECT max(candidate.use_ends_at) FROM candidates candidate
+      WHERE NOT EXISTS (
+        SELECT 1 FROM window_usage
+        WHERE boundary BETWEEN policy.starts_at - policy.span AND candidate.use_ends_at
+          AND used + (least(candidate.use_ends_at, boundary + policy.span) - greatest(policy.starts_at, boundary))
+            > make_interval(mins => policy.quota_minutes)
+      )
+    ) AS "availableUntil"
+    FROM policy`, [userId, type, startsAt, usageEnds, noShowCancellationReason]);
+  return result;
 }

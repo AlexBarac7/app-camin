@@ -20,6 +20,13 @@ const primary = 'camin-primary';
 const time = value => timeFormat.format(new Date(value));
 const interval = (start, end) => time(start) + '–' + time(end);
 
+function usageDuration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${remainder} min`;
+  return remainder ? `${hours} h ${remainder} min` : `${hours} h`;
+}
+
 export function upcomingInterval({ startsAt, endsAt }) {
   return dayFormat.format(new Date(dateFormat.format(new Date(startsAt)))) + ', ' + interval(startsAt, endsAt);
 }
@@ -93,6 +100,7 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
   const [elapsed, setElapsed] = useState(0);
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [quotaPreview, setQuotaPreview] = useState(null);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [showJoin, setShowJoin] = useState(false);
@@ -232,7 +240,25 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
   const endings = options.get(start) ?? [];
   const end = endings.includes(selection.end) ? selection.end : 0;
   const useEnd = end && (end === +new Date(calendar.closesAt) ? end : end - handover);
+  const quota = quotaPreview?.start === start && quotaPreview.snapshot === data ? quotaPreview : null;
+  const quotaMinutes = quota?.quotaMinutes ?? calendar?.usageQuotaMinutes;
+  const overQuota = end > 0 && quota?.availableMinutes < (useEnd - start) / minute;
   const queueHelp = 'ajutor-coada-' + machine.id;
+
+  useEffect(() => {
+    if (!start || !data) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ startsAt: new Date(start).toISOString() });
+    request(endpoint + '/quota-availability?' + params, { signal: controller.signal })
+      .then(response => response.json())
+      .then(result => {
+        if (!controller.signal.aborted) setQuotaPreview({ ...result, start, snapshot: data });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setQuotaPreview({ error: true, start, snapshot: data });
+      });
+    return () => controller.abort();
+  }, [endpoint, start, data]);
 
   return (
     <div className="booking-layout">
@@ -340,6 +366,8 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
       </div>
       <div className="camin-panel booking-selection">
         <h3>Alege intervalul</h3>
+        {Number.isInteger(quotaMinutes) && <p>Cota ta pe 7 zile pentru {machine.type === 'washer' ? 'spălare' : 'uscare'} ·
+          {' '}<strong>{usageDuration(quotaMinutes)}</strong></p>}
         <p className="camin-muted">{dayFormat.format(new Date(day))}</p>
         {suspension && <p className="camin-notice" data-tone="warning">
           Rezervările sunt suspendate până la {suspensionFormat.format(new Date(suspension.until))}. {suspension.reason}
@@ -362,6 +390,15 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
                   <option value={0} disabled>Alege ora</option>
                   {endings.map(value => <option key={value} value={value}>{time(value)}</option>)}
                 </select>
+              </div>
+              <div aria-live="polite">
+                {start > 0 && (!quota ? <p className="camin-muted">Se verifică minutele disponibile…</p>
+                  : quota.error ? <p className="camin-muted">Momentan nu putem afișa minutele disponibile.</p>
+                  : <p>La {time(start)}, cota îți permite cel mult <strong>{usageDuration(quota.availableMinutes)}</strong>
+                    {' '}de utilizare într-o rezervare.</p>)}
+                {overQuota && <p className="camin-notice" data-tone="warning">
+                  Durata aleasă depășește cota disponibilă la această oră.
+                </p>}
               </div>
               <div aria-live="polite" className="booking-recap">
                 {end > 0 && <>

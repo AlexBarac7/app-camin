@@ -38,6 +38,8 @@
 - D-036 · Send the end-of-use reminder by email without a registered push device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-037 · Alert Admin by Web Push and email about access requests · [Admin data](decisions/admin-data.md)
 - D-038 · Limit daily and simultaneous laundry reservations · [Laundry decisions](decisions/laundry-decisions.md)
+- D-039 · Apply separate rolling usage quotas for washers and dryers · [Laundry decisions](decisions/laundry-decisions.md)
+- D-040 · Show residents their quota in the equipment calendar · [Laundry decisions](decisions/laundry-decisions.md)
 
 ---
 

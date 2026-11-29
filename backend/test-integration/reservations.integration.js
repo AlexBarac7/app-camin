@@ -1515,17 +1515,17 @@ test('daily and simultaneous laundry Reservation limits', async t => {
     await status(send(user, url, 'POST', { action: 'accept' }), 201);
   });
 
-  async function restoration(user, originalStart, offerStart, useEnd) {
+  async function restoration(user, originalStart, offerStart, useEnd, machine = washer) {
     const original = await db.query(`INSERT INTO laundry_reservations
       (machine_id, user_id, starts_at, use_ends_at, ends_at, cancelled_at, cancellation_reason)
       VALUES ($1, $2, $3, $4, $5, $6, 'Echipament defect') RETURNING id`,
-    [washer.id, user.id, at(originalStart), at(useEnd), at(useEnd + 10), at(300)]);
+    [machine.id, user.id, at(originalStart), at(useEnd), at(useEnd + 10), at(300)]);
     const notice = await db.query(`INSERT INTO laundry_notifications (user_id, machine_id, kind, message, created_at)
-      VALUES ($1, $2, 'restored', 'Fixture', $3) RETURNING id`, [user.id, washer.id, clock]);
+      VALUES ($1, $2, 'restored', 'Fixture', $3) RETURNING id`, [user.id, machine.id, clock]);
     const offer = await db.query(`INSERT INTO laundry_restoration_offers
       (notification_id, original_reservation_id, machine_id, starts_at, use_ends_at, ends_at, expires_at)
       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [notice.rows[0].id, original.rows[0].id, washer.id, at(offerStart), at(useEnd), at(useEnd + 10), at(310)]);
+    [notice.rows[0].id, original.rows[0].id, machine.id, at(offerStart), at(useEnd), at(useEnd + 10), at(310)]);
     return '/api/notifications/offers/' + offer.rows[0].id;
   }
 
@@ -1573,5 +1573,204 @@ test('daily and simultaneous laundry Reservation limits', async t => {
     assert.equal(booking.useEndsAt, at(600));
     assert.match((await status(book(resident, otherWasher, 580, 600), 409)).message, /mașină de spălat/);
     await status(book(resident, dryer, 580, 600), 201);
+  });
+
+  await t.test('rolling seven-day usage quotas', async t => {
+    const endpoint = '/api/admin/reservation-usage-quotas';
+    const configure = (washerMinutes, dryerMinutes = 90) =>
+      status(send(operator, endpoint, 'PUT', { washerMinutes, dryerMinutes }), 204);
+    const requestBooking = (user, machine, from, useMinutes) => book(user, machine, from, from + useMinutes + 10);
+    const dayMinutes = 1440;
+    const weekMinutes = 7 * dayMinutes;
+
+    async function fixture(label) {
+      clock = at(-60);
+      const user = await account('quota-' + label);
+      const { rows: [first, second, drying] } = await db.query(`
+        INSERT INTO laundry_machines (name, location, room, type, label, technical_status)
+        VALUES ('Quota washer', 'Test location', '1', 'washer', $1, 'working'),
+               ('Quota washer', 'Test location', '2', 'washer', $1, 'working'),
+               ('Quota dryer', 'Test location', 'uscatorie', 'dryer', $1, 'working') RETURNING id`, [label]);
+      return { user, first, second, drying };
+    }
+
+    async function past(user, machine, from, to, reason = null) {
+      await db.query(`INSERT INTO laundry_reservations
+        (user_id, machine_id, starts_at, use_ends_at, ends_at, confirmed_at, cancelled_at, cancellation_reason)
+        VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::text IS NULL THEN $3::timestamptz END,
+          CASE WHEN $6::text IS NOT NULL THEN $4::timestamptz END, $6)`,
+      [user.id, machine.id, at(from), at(to), at(to + 10), reason]);
+    }
+
+    await t.test('provides the approved defaults and restricts changes to operators', async () => {
+      const resident = await account('quota-settings');
+      assert.deepEqual(await status(send(operator, endpoint), 200), { washerMinutes: 1800, dryerMinutes: 2400 });
+      await status(send(resident, endpoint), 403);
+      await status(send(resident, endpoint, 'PUT', { washerMinutes: 30, dryerMinutes: 60 }), 403);
+      await status(send(operator, endpoint, 'PUT', { washerMinutes: 0, dryerMinutes: 60 }), 400);
+      await configure(30, 60);
+      assert.deepEqual(await status(send(operator, endpoint), 200), { washerMinutes: 30, dryerMinutes: 60 });
+    });
+
+    await t.test('shares washer usage across rooms, separates dryers and permits exactly the quota', async () => {
+      const { user, first, second, drying } = await fixture('types');
+      await configure(45, 60);
+      await past(user, first, -dayMinutes, -dayMinutes + 20);
+      assert.match((await status(requestBooking(user, second, 0, 30), 409)).message, /cota/i);
+      await status(requestBooking(user, second, 0, 25), 201);
+      await status(requestBooking(user, drying, 0, 60), 201);
+    });
+
+    await t.test('clips usage across the 168-hour boundary', async () => {
+      const { user, first } = await fixture('boundary');
+      await configure(35);
+      await past(user, first, -weekMinutes + 10, -weekMinutes + 45);
+      // A window ending at minute 10 includes all 35 past minutes and five new ones.
+      await status(requestBooking(user, first, 5, 25), 409);
+      // Starting at minute 30 lets earlier usage leave as the new minutes enter.
+      await status(requestBooking(user, first, 30, 20), 201);
+    });
+
+    await t.test('rejects an earlier booking when a later booking would exceed the quota', async () => {
+      const { user, first, second } = await fixture('future');
+      await configure(40);
+      await status(requestBooking(user, first, 60, 30), 201);
+      await status(requestBooking(user, second, 0, 20), 409);
+    });
+
+    await t.test('cancellation before start releases the reserved quota', async () => {
+      const { user, first, second } = await fixture('cancel');
+      await configure(30);
+      const reservation = await status(requestBooking(user, first, 0, 30), 201);
+      await status(requestBooking(user, second, 60, 30), 409);
+      await status(send(user, path(first, '/reservations/' + reservation.id), 'DELETE'), 204);
+      await status(requestBooking(user, second, 60, 30), 201);
+    });
+
+    await t.test('early finish releases only the unused minutes', async () => {
+      const { user, first, second } = await fixture('finish');
+      await configure(60);
+      const reservation = await status(requestBooking(user, first, 0, 60), 201);
+      clock = at(0);
+      await status(send(user, path(first, '/reservations/' + reservation.id + '/confirm'), 'POST'), 204);
+      clock = at(40);
+      await status(send(user, path(first, '/reservations/' + reservation.id + '/finish'), 'POST'), 204);
+      await status(requestBooking(user, second, 80, 25), 409);
+      await status(requestBooking(user, second, 80, 20), 201);
+    });
+
+    await t.test('a no-show consumes zero usage minutes', async () => {
+      const { user, first, second } = await fixture('no-show');
+      await configure(30);
+      await past(user, first, -dayMinutes, -dayMinutes + 10, 'Neprezentare');
+      await status(requestBooking(user, second, 0, 30), 201);
+    });
+
+    await t.test('concurrent bookings cannot both consume the same minutes', async () => {
+      const { user, first, second } = await fixture('race');
+      await configure(30);
+      const responses = await Promise.all([
+        requestBooking(user, first, 0, 20), requestBooking(user, second, 30, 20),
+      ]);
+      assert.deepEqual(responses.map(response => response.status).sort(), [201, 409]);
+      assert.match((await responses.find(response => response.status === 409).json()).message, /cota/i);
+    });
+
+    await t.test('Live-queue acceptance checks the current quota', async () => {
+      const { user, first, second } = await fixture('queue');
+      await configure(30);
+      await past(user, first, -dayMinutes, -dayMinutes + 20);
+      const { rows: [{ id: entry }] } = await db.query(`INSERT INTO laundry_queue_entries
+        (machine_id, user_id, day, duration_minutes) VALUES ($1, $2, $3, 20) RETURNING id`, [second.id, user.id, day]);
+      const { rows: [{ id: notice }] } = await db.query(`INSERT INTO laundry_notifications
+        (user_id, machine_id, kind, message, created_at) VALUES ($1, $2, 'queue-turn', 'Fixture', $3) RETURNING id`,
+      [user.id, second.id, clock]);
+      const { rows: [{ id }] } = await db.query(`INSERT INTO laundry_queue_offers
+        (entry_id, machine_id, notification_id, starts_at, ends_at, expires_at, immediate)
+        VALUES ($1, $2, $3, $4, $5, $6, false) RETURNING id`, [entry, second.id, notice, at(0), at(30), at(-55)]);
+      const accept = () => send(user, path(second, '/queue/offers/' + id), 'POST', { action: 'accept' });
+      assert.match((await status(accept(), 409)).message, /cota/i);
+      await configure(40);
+      await status(accept(), 201);
+    });
+
+    await t.test('restoration checks the previously used minutes and the replacement interval', async () => {
+      const { user, first } = await fixture('restoration');
+      clock = at(305);
+      const offer = await restoration(user, 270, 305, 370, first);
+      await configure(94);
+      assert.match((await status(send(user, offer, 'POST', { action: 'accept' }), 409)).message, /cota/i);
+      await configure(95);
+      await status(send(user, offer, 'POST', { action: 'accept' }), 201);
+    });
+
+    await t.test('counts closing time and preserves saved Reservations when a quota is lowered', async () => {
+      const { user, first } = await fixture('closing');
+      await configure(180);
+      await status(book(user, first, 405, 600), 409);
+      await configure(195);
+      const reservation = await status(book(user, first, 405, 600), 201);
+      await configure(180);
+      const { reservations } = await status(send(user, path(first, '/calendar?day=' + day)), 200);
+      assert.ok(reservations.some(item => item.id === reservation.id));
+    });
+
+    const preview = (user, machine, from) => send(user, path(machine,
+      '/quota-availability?' + new URLSearchParams({ startsAt: at(from) })));
+
+    await t.test('quota preview requires a resident session and validates the start', async () => {
+      const { user, first } = await fixture('preview-validation');
+      await status(preview(null, first, 0), 401);
+      await status(send(user, path(first, '/quota-availability?startsAt=invalid')), 400);
+      await status(preview(user, first, 1), 400);
+      await status(preview(user, first, -65), 400);
+      await status(preview(user, { id: 2147483647 }, 0), 404);
+    });
+
+    await t.test('quota preview uses the current resident and the selected equipment type', async () => {
+      const { user, first, second, drying } = await fixture('preview-types');
+      const other = await account('quota-preview-other');
+      await configure(30, 60);
+      await past(user, first, -dayMinutes, -dayMinutes + 20);
+      const calendar = await status(send(user, path(second, '/calendar?day=' + day)), 200);
+      assert.equal(calendar.usageQuotaMinutes, 30);
+      assert.deepEqual(await status(preview(user, second, 0), 200), { quotaMinutes: 30, availableMinutes: 10 });
+      assert.deepEqual(await status(preview(other, second, 0), 200), { quotaMinutes: 30, availableMinutes: 30 });
+      assert.deepEqual(await status(preview(user, drying, 0), 200), { quotaMinutes: 60, availableMinutes: 60 });
+    });
+
+    await t.test('quota preview changes across a window boundary and matches the booking verdict', async () => {
+      const { user, first } = await fixture('preview-boundary');
+      await configure(35);
+      await past(user, first, -weekMinutes + 10, -weekMinutes + 45);
+      assert.deepEqual(await status(preview(user, first, 5), 200), { quotaMinutes: 35, availableMinutes: 0 });
+      assert.deepEqual(await status(preview(user, first, 30), 200), { quotaMinutes: 35, availableMinutes: 35 });
+      await status(requestBooking(user, first, 5, 5), 409);
+      await status(requestBooking(user, first, 30, 40), 409);
+      await status(requestBooking(user, first, 30, 35), 201);
+    });
+
+    await t.test('quota preview releases minutes after cancellation and early finish', async () => {
+      const { user, first, second } = await fixture('preview-release');
+      await configure(30);
+      const reservation = await status(requestBooking(user, first, 0, 20), 201);
+      assert.equal((await status(preview(user, second, 60), 200)).availableMinutes, 10);
+      await status(send(user, path(first, '/reservations/' + reservation.id), 'DELETE'), 204);
+      assert.equal((await status(preview(user, second, 60), 200)).availableMinutes, 30);
+      const replacement = await status(requestBooking(user, first, 0, 20), 201);
+      clock = at(0);
+      await status(send(user, path(first, '/reservations/' + replacement.id + '/confirm'), 'POST'), 204);
+      clock = at(5);
+      await status(send(user, path(first, '/reservations/' + replacement.id + '/finish'), 'POST'), 204);
+      assert.equal((await status(preview(user, second, 60), 200)).availableMinutes, 25);
+    });
+
+    await t.test('quota preview accounts for the closing exception and the booking grid', async () => {
+      const { user, first } = await fixture('preview-closing');
+      await configure(195);
+      assert.deepEqual(await status(preview(user, first, 405), 200), { quotaMinutes: 195, availableMinutes: 195 });
+      await configure(194);
+      assert.deepEqual(await status(preview(user, first, 405), 200), { quotaMinutes: 194, availableMinutes: 180 });
+    });
   });
 });

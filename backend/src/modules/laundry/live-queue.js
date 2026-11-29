@@ -5,7 +5,7 @@ import { handoverTime } from './reservation-rules.js';
 import { reservationLimitConflict } from './reservation-limits.js';
 import {
   activeSuspension, attendanceState, confirmationDeadline, equipmentAllowsAttendance,
-  excuseExpiredInspectionAttendance, issueStrike, suspendedBooking,
+  excuseExpiredInspectionAttendance, issueStrike, noShowCancellationReason, suspendedBooking,
 } from './reservation-attendance.js';
 
 const endReminderDue = now => `
@@ -54,9 +54,9 @@ async function advanceAttendance(client, machine, now, testAccounts) {
       // Under inspection, the update above already excused the blocked reservations.
       if (usable || underInspection) {
         const { rowCount } = await client.query(`
-          UPDATE laundry_reservations SET cancelled_at = $2, cancellation_reason = 'Neprezentare'
+          UPDATE laundry_reservations SET cancelled_at = $2, cancellation_reason = $3
           WHERE id = $1 AND cancelled_at IS NULL`,
-        [reservation.id, deadline]);
+        [reservation.id, deadline, noShowCancellationReason]);
         if (rowCount) {
           const progress = await issueStrike(client, reservation, deadline);
           if (progress) await notifyStrike(client, machine, reservation, now, testAccounts, progress);
@@ -197,7 +197,7 @@ export async function answerQueueOffer(client, machine, offerId, userId, action,
   const useEndsAt = new Date(+startsAt + offer.duration_minutes * 60_000);
   const endsAt = +useEndsAt === queueDay(acceptedAt).closes ? useEndsAt : new Date(+useEndsAt + handoverTime);
   if (endsAt > offer.ends_at) return [409];
-  const conflict = await reservationLimitConflict(client, userId, machine, startsAt, endsAt);
+  const conflict = await reservationLimitConflict(client, userId, machine, startsAt, useEndsAt, endsAt);
   if (conflict) return conflict;
   const { rows: [reservation] } = await client.query(`
     INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmed_at)

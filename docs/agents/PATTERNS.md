@@ -27,6 +27,7 @@
 - PATTERN-016 · Rebuild the live queue view from committed state · candidate
 - PATTERN-017 · Serialize booking sanctions on the resident account · candidate
 - PATTERN-018 · Retry reminder email only after an explicit temporary rejection · candidate
+- PATTERN-020 · Evaluate rolling usage quotas at interval boundaries · candidate
 
 ---
 

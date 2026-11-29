@@ -49,6 +49,19 @@ export function reservationWindow(startValue, endValue, type, now) {
   return useEnd > start && useEnd - start <= maxMinutes * minute ? useEnd : null;
 }
 
+export function reservationUsageEnds(startValue, type, now) {
+  const start = parseInstant(startValue);
+  if (!start || start < now) return [];
+  const usageEnds = new Set();
+  const maxBlock = maximumCycleMinutes(type) + Math.max(handoverTime / minute, closingExtensionMinutes);
+  for (let offset = 5; offset <= maxBlock; offset += 5) {
+    const end = new Date(+start + offset * minute).toISOString();
+    const useEnd = reservationWindow(startValue, end, type, now);
+    if (useEnd) usageEnds.add(+useEnd);
+  }
+  return [...usageEnds].map(value => new Date(value));
+}
+
 export function occupiedBlock(row) {
   return { startsAt: row.starts_at, endsAt: row.ends_at };
 }

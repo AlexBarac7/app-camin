@@ -25,3 +25,12 @@
   explicit temporary rejection only if the reminder will still be useful.
   An unknown SMTP result leaves the claim closed to avoid duplicate email.
 - **Example:** backend/src/modules/notifications/end-reminder-email.js.
+
+## PATTERN-020 · Evaluate rolling usage quotas at interval boundaries
+- **Status:** candidate
+- **How:** Sum the intersection of each usage interval with each affected
+  window. Check windows whose left edge meets a usage start or whose right
+  edge meets a usage end, plus the boundaries of the affected range. Between
+  these points the sum cannot reach a higher value than at an endpoint.
+- **Example:** backend/src/modules/laundry/reservation-limits.js;
+  backend/test-integration/reservations.integration.js.

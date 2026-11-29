@@ -4,6 +4,67 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-29 · Show the resident's usage quota in the calendar
+
+**Model:** GPT-6 (Codex).
+
+The owner approved showing the equipment type's configured quota and the
+longest usage duration allowed by the quota from the selected start time.
+The equipment calendar warns before confirmation when the chosen duration
+exceeds that amount. The signed-in resident's preview is recalculated after
+cancellation or early finish. The final booking still checks the quota in its
+transaction. Recorded the approved behavior in D-040 and answered Q-015.
+Updated the architecture, README and resident guide.
+
+The preview evaluates the server's valid cycle ends together in PostgreSQL.
+It shares the rolling-window calculation with the three booking paths and
+requires no new migration. The five added cases cover the session and start
+validation, account and equipment separation, a window boundary and the
+booking verdict, cancellation and early finish, and the closing exception.
+The preview requests initially returned `404` before the route was added.
+All 36 reservation integration cases, 4 authentication integration cases,
+5 migration integration cases and 20 backend tests passed. The frontend
+build, ledger, diff and quiet Compose configuration checks also passed.
+The running frontend served the new calendar code and the backend readiness
+endpoint returned HTTP 200. The owner confirmed that the quota information
+displayed as expected in the browser with a resident account.
+
+## 2026-11-29 · Rolling seven-day laundry usage quotas
+
+**Model:** GPT-6 (Codex).
+
+The owner approved D-039 and its implementation plan for the two laundry rooms
+and the drying room. Each resident starts with separate quotas of 30 hours for
+washers and 40 hours for dryers in any 168-hour window. The existing daily
+and simultaneous Reservation limits also apply. Migration 029 adds both
+settings. Administrator and Admin can edit them under **Rezervări → Cote pe
+7 zile, per rezident**.
+
+Calendar bookings, Live-queue claims and restoration offers check the planned
+usage interval under the existing resident lock. The check excludes handover
+and includes usage allowed at closing. A cancellation before start releases
+the planned minutes. A no-show counts as zero usage. Ending a 60-minute
+Reservation after 40 minutes returns the unused 20 minutes to the quota.
+Lowering a quota preserves saved Reservations.
+
+Added 11 PostgreSQL test cases for the quotas, including pre-start cancellation,
+early finish, the 168-hour boundary, future and concurrent bookings, and
+offer acceptance. Before enforcement was added, over-quota bookings returned
+`201` where the tests expected `409`. All 31 reservation tests, 4 authentication
+integration tests, 5 migration integration tests and 20 backend tests passed.
+The frontend build, ledger lint, diff check and Compose configuration check
+also passed. Migration 029 first ran on disposable PostgreSQL.
+
+At the owner's request, rebuilt the backend, applied migration 029 to the
+existing local database, and started the Compose services with the existing
+configuration. The frontend returned HTTP 200. The quota endpoint returned
+401 through the frontend proxy without a session. PostgreSQL confirmed the
+starting quotas of 1,800 and 2,400 minutes and the daily limit of two.
+The owner confirmed the browser checklist passed. The quota change saved and
+persisted after reload. A second washer Reservation on another operating day
+was blocked while a dryer Reservation was allowed. Cancelling the first washer
+Reservation before start allowed the previously blocked booking.
+
 ## 2026-11-28 · End the Saturday laundry test
 
 **Model:** GPT-6 (Codex).

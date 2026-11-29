@@ -388,3 +388,36 @@
   limits. The separate rolling seven-day quota is tracked in
   [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
 - **Confirmed:** 2026-11-28
+
+## D-039 · Apply separate rolling usage quotas for washers and dryers
+- **Status:** approved
+- **Rule:** In the two laundry rooms and the drying room, apply separate
+  per-resident rolling seven-day quotas for washers and dryers. Start at 1,800
+  washer minutes and 2,400 dryer minutes. The Administrator can edit both
+  quotas in the application. Apply D-038's daily and simultaneous limits as well.
+- **Counting:** Check planned usage when creating a calendar Reservation or
+  accepting a Live-queue or restoration offer. A cancellation before use
+  releases the planned minutes. When the resident finishes early, charge the
+  elapsed usage and release the unused minutes. Additional usage permitted at
+  closing under D-013 counts toward the corresponding quota.
+- **Why:** The owner based the starting limits on five operating days, two
+  Reservations per day and the standard cycle maxima of three hours for a
+  washer and four hours for a dryer.
+- **Evidence:** The owner confirmed the quotas and the early-finish rule in
+  [Q-005](../OPEN-QUESTIONS.md#q-005--which-business-rules-and-users-should-the-product-support).
+  Implementation is tracked in [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
+- **Confirmed:** 2026-11-29
+
+## D-040 · Show residents their quota in the equipment calendar
+- **Status:** approved
+- **Rule:** Show the configured quota for the selected equipment type in the
+  Reservation calendar. After the resident selects a start time, show the
+  longest single usage duration the quota allows from that time, within the
+  equipment's operating hours and cycle limits. Use only the signed-in
+  resident's usage records and warn if their selected duration exceeds the
+  preview. Recheck the quota when they submit the Reservation.
+- **Why:** The resident can choose a suitable duration before confirming, even
+  when quota availability changes between days or times.
+- **Evidence:** The owner requested the calendar display and approved its plan.
+  See [Q-015](../OPEN-QUESTIONS.md#q-015--what-quota-information-should-residents-see).
+- **Confirmed:** 2026-11-29

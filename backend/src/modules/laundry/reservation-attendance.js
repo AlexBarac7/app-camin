@@ -13,6 +13,7 @@ const activeSuspensionEnd = `
 export const attendanceMinutes = 10;
 export const maxStrikeWindowDays = 365_000;
 export const maxSuspensionHours = maxStrikeWindowDays * 24;
+export const noShowCancellationReason = 'Neprezentare';
 export const suspensionCancellationReason = 'Suspendare pentru neprezentare';
 export const confirmationDeadline = reservation => new Date(+reservation.starts_at + attendanceMinutes * minute);
 

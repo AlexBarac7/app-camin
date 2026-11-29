@@ -32,8 +32,14 @@ export default function UsageGuide({ reportsPath, canManage }) {
         timp o mașină de spălat și un uscător. Limita se aplică și când accepți o ofertă din Live-queue.</p>
       <p>O anulare înainte de începere îți eliberează un loc pentru ziua respectivă. O neprezentare consumă un loc din limita zilei.
         Dacă termini mai devreme, apasă <strong>Încheie</strong>.</p>
+      <p>Ai cote separate pentru spălare și uscare în orice interval de 7 zile. O rezervare ocupă din cotă durata de
+        utilizare, fără pauza de predare. Dacă anulezi înainte de începere, se eliberează toate minutele. Dacă închei
+        mai devreme, se eliberează doar minutele rămase. O neprezentare consumă zero minute din cotă.</p>
+      <p>Calendarul afișează cota pentru tipul de echipament ales. După ce selectezi o oră de început, vezi cât timp
+        îți permite cota pentru o rezervare la ora aceea.</p>
       {canManage && <p>Poți schimba valoarea din <a className="camin-link" href="/admin/rezervari">Istoricul rezervărilor</a>,
-        la <strong>Limită zilnică</strong>. Rezervările deja confirmate rămân valabile.</p>}
+        la <strong>Limită zilnică</strong>, și cotele din secțiunea <strong>Cote pe 7 zile, per rezident</strong>.
+        Rezervările deja confirmate rămân valabile.</p>}
     </>,
     'prezenta-la-rezervari': <>
       <p>Pentru ca aplicația să fie cât mai utilă tuturor, există un sistem de sancționare a neprezentării la rezervare.

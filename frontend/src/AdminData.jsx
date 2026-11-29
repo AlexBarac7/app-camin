@@ -149,6 +149,7 @@ const reservationColumns = [
 ];
 
 const dailyLimitEndpoint = '/api/admin/reservation-daily-limit';
+const usageQuotaEndpoint = '/api/admin/reservation-usage-quotas';
 
 function AttendancePolicy({ policy, onSave }) {
   return <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
@@ -186,6 +187,29 @@ function DailyLimit({ policy, onSave }) {
   </form>;
 }
 
+function UsageQuotas({ policy, onSave }) {
+  return <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    onSave(usageQuotaEndpoint, 'PUT', {
+      washerMinutes: Number(fields.get('washerMinutes')),
+      dryerMinutes: Number(fields.get('dryerMinutes')),
+    }, 'Cotele de utilizare au fost salvate.');
+  }}>
+    <label className="grid gap-1">
+      Spălare (minute)
+      <input name="washerMinutes" type="number" required min="1" max="2147483647" className={control}
+        defaultValue={policy.washerMinutes} />
+    </label>
+    <label className="grid gap-1">
+      Uscare (minute)
+      <input name="dryerMinutes" type="number" required min="1" max="2147483647" className={control}
+        defaultValue={policy.dryerMinutes} />
+    </label>
+    <button className={control}>Salvează cotele</button>
+  </form>;
+}
+
 function AdminReservations({ path, authorized }) {
   const [filters, setFilters] = useState({ machineId: '', day: '', status: '' });
   const [page, setPage] = useState(1);
@@ -199,6 +223,7 @@ function AdminReservations({ path, authorized }) {
   const equipment = useData(authorized.allowed && !reservationId ? '/api/laundry-machines' : null);
   const policy = useData(authorized.allowed && !reservationId ? '/api/admin/reservation-attendance-policy' : null);
   const dailyLimit = useData(authorized.allowed && !reservationId ? dailyLimitEndpoint : null);
+  const usageQuotas = useData(authorized.allowed && !reservationId ? usageQuotaEndpoint : null);
   const [feedback, setFeedback] = useState(null);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -222,6 +247,7 @@ function AdminReservations({ path, authorized }) {
       setEditing(null);
       setFeedback({ message });
       if (url === dailyLimitEndpoint) dailyLimit.reload();
+      else if (url === usageQuotaEndpoint) usageQuotas.reload();
       else if (method === 'PUT') policy.reload();
       else result.reload();
     } catch (error) {
@@ -281,6 +307,14 @@ function AdminReservations({ path, authorized }) {
           </fieldset>}
           {dailyLimit.error && <button type="button" className={control + ' w-fit'} onClick={dailyLimit.reload}>
             Reîncarcă limita zilnică
+          </button>}
+          {usageQuotas.data && <fieldset disabled={saving} className="grid gap-2">
+            <legend className="font-semibold">Cote pe 7 zile, per rezident</legend>
+            <UsageQuotas key={`${usageQuotas.data.washerMinutes}-${usageQuotas.data.dryerMinutes}`}
+              policy={usageQuotas.data} onSave={saveAttendance} />
+          </fieldset>}
+          {usageQuotas.error && <button type="button" className={control + ' w-fit'} onClick={usageQuotas.reload}>
+            Reîncarcă cotele de utilizare
           </button>}
           <div className="grid items-end gap-3 sm:grid-cols-3">
             <div className="grid gap-1">

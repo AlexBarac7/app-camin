@@ -21,6 +21,7 @@
 - Q-010 · How are no-shows confirmed and handled? · _answered_
 - Q-011 · What happens to reservations when equipment is marked defective? · _answered_
 - Q-012 · When is equipment restored in time to notify a resident? · _answered_
+- Q-015 · What quota information should residents see? · _answered_
 
 ### [Laundry reports](questions/laundry-reports.md)
 - Q-013 · How should residents report laundry equipment faults? · _answered_
@@ -65,7 +66,7 @@
 
 ## Q-005 · Which business rules and users should the product support?
 - **Status:** open
-- **Blocks:** Rules for other resources, fair-use quotas, and the remaining
+- **Blocks:** Rules for other resources and the remaining
   notification events and recipients. The laundry attendance pilot is covered
   by [Q-010](#q-010--how-are-no-shows-confirmed-and-handled).
 - **Who answers:** Project owner, after interviews
@@ -77,9 +78,17 @@
   [D-024](decisions/laundry-decisions.md#d-024--offer-same-day-laundry-openings-through-live-queue).
   SSE is the transport approved in the Issue #10 implementation plan.
   [D-038](decisions/laundry-decisions.md#d-038--limit-daily-and-simultaneous-laundry-reservations)
-  defines the pilot's daily and simultaneous Reservation limits. The minute
-  thresholds for the separate rolling seven-day quota remain open under
-  [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
+  defines the pilot's daily and simultaneous Reservation limits.
+- **Owner confirmation (2026-11-29):** Limit the rolling seven-day quota and
+  equipment usage statistics to the two laundry rooms and the drying room.
+  Include all maintenance reports in average resolution time, including rooms
+  and shared spaces.
+- **Quota input (2026-11-29):** Set separate rolling seven-day quotas using
+  five operating days, two Reservations per day and the standard cycle maxima.
+  This gives 1,800 minutes for washers and 2,400 minutes for dryers. When a
+  resident ends a cycle early, charge the elapsed use and release the unused
+  minutes. The existing daily limit applies across both equipment types.
+  See [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
 
 ## Q-006 · Who manages the laundry catalog and with what permissions?
 - **Status:** open
@@ -177,3 +186,13 @@
   time, the notification offers another slot. Declining or letting the hold
   expire releases the interval for other residents. See [D-016](decisions/laundry-decisions.md#d-016--offer-a-five-minute-hold-when-laundry-service-resumes).
 - **Confirmed:** 2026-11-24
+
+## Q-015 · What quota information should residents see?
+- **Status:** answered
+- **Who answers:** Project owner
+- **Answer:** Show the configured quota for the equipment type and the usage
+  duration the resident can fit within their quota at the selected start time.
+  Show this in the equipment calendar before confirmation. Update it after a
+  cancellation or early finish and warn if the selected duration is over quota.
+- **Confirmed:** 2026-11-29
+- **Decision:** [D-040](decisions/laundry-decisions.md#d-040--show-residents-their-quota-in-the-equipment-calendar).
