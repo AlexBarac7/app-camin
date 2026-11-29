@@ -16,9 +16,15 @@
 - D-021 · Approve access requests and delegate residence operations · _superseded-by D-022_
 
 ### [Laundry decisions](decisions/laundry-decisions.md)
+- D-013 · Allow extended laundry use for blocks ending at 20:00 · _superseded-by D-042_
 - D-014 · Authorize equipment operations separately and restore service manually · _superseded-by D-021_
+- D-016 · Offer a five-minute hold when laundry service resumes · _superseded-by D-042_
+- D-024 · Offer same-day laundry openings through Live-queue · _superseded-by D-042_
 - D-028 · Confirm laundry attendance and apply temporary booking suspensions · _superseded-by D-031_
 - D-031 · Confirm laundry attendance and cancel future reservations on suspension · _superseded-by D-032_
+- D-035 · Remind residents 15 minutes before laundry use ends · _superseded-by D-042_
+- D-036 · Send the end-of-use reminder by email without a registered push device · _superseded-by D-044_
+- D-042 · Let operators configure the laundry schedule and notify residents of changes · _superseded-by D-043_
 
 ---
 

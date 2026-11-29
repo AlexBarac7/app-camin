@@ -16,14 +16,13 @@
 
 
 ## D-013 · Allow extended laundry use for blocks ending at 20:00
-- **Status:** approved
+- **Status:** superseded-by D-042
 - **Rule:** A block ending at 20:00 has no handover. It can start at 16:45 or
   later for a washer and at 15:45 or later for a dryer. Blocks ending earlier
   retain the usual maximum use of three hours for a washer and four hours for
   a dryer, plus ten minutes for handover.
 - **Why:** Give residents more flexibility to use laundry equipment before closing.
 - **Evidence:** The owner proposed both start thresholds and approved the rule.
-- **Confirmed:** 2026-11-23
 
 ## D-014 · Authorize equipment operations separately and restore service manually
 - **Status:** superseded-by D-021
@@ -51,7 +50,7 @@
 - **Confirmed:** 2026-11-24
 
 ## D-016 · Offer a five-minute hold when laundry service resumes
-- **Status:** approved
+- **Status:** superseded-by D-042
 - **Rule:** When service resumes before the original reservation starts, offer
   the affected resident the original slot regardless of its duration. Once the
   slot has started, offer its remainder if at least 60 minutes of usage remain
@@ -67,7 +66,6 @@
   them time to decide while limiting how long other residents have to wait.
 - **Evidence:** The owner confirmed the single remaining-usage threshold, both
   notification actions and the five-minute expiry when answering Q-012.
-- **Confirmed:** 2026-11-24
 
 ## D-017 · Deliver pilot equipment notifications in the app and through opt-in Web Push
 - **Status:** approved
@@ -144,7 +142,7 @@
 - **Confirmed:** 2026-11-25
 
 ## D-024 · Offer same-day laundry openings through Live-queue
-- **Status:** approved
+- **Status:** superseded-by D-042
 - **Rule:** Each washer and dryer has a Live-queue for the current operating day.
   A resident may have one active entry and chooses the cycle duration on joining.
   The residence administrator specified no minimum duration. Existing operating
@@ -172,7 +170,6 @@
 - **Evidence:** The owner approved the final Issue #10 plan, including duration
   at entry, one offer at a time per resident, and early finish for ordinary
   Reservations. See [Q-009](../OPEN-QUESTIONS.md#q-009--how-do-reservations-and-live-queue-interact-with-the-notebook).
-- **Confirmed:** 2026-11-27
 
 
 ## D-028 · Confirm laundry attendance and apply temporary booking suspensions
@@ -337,7 +334,7 @@
 - **Confirmed:** 2026-11-28
 
 ## D-035 · Remind residents 15 minutes before laundry use ends
-- **Status:** approved
+- **Status:** superseded-by D-042
 - **Rule:** Send one in-app reminder to the Reservation holder 15 minutes
   before use ends and deliver it through Web Push to opted-in devices. Use the
   end of use before handover, or 20:00 for a closing block without handover.
@@ -352,10 +349,9 @@
 - **Evidence:** The owner requested the 15-minute Web Push reminder in
   [Issue #14](https://github.com/AlexBarac7/app-camin/issues/14) and approved
   implementing push and the in-app notice first.
-- **Confirmed:** 2026-11-28
 
 ## D-036 · Send the end-of-use reminder by email without a registered push device
-- **Status:** approved
+- **Status:** superseded-by D-044
 - **Rule:** When scheduling the D-035 reminder, select email if the
   Reservation holder has zero registered Web Push subscriptions. Send the
   same reminder to the account's email address through configured SMTP.
@@ -367,7 +363,6 @@
 - **Evidence:** The owner confirmed email only when no push subscription is
   registered at the time of the reminder for
   [Issue #14](https://github.com/AlexBarac7/app-camin/issues/14).
-- **Confirmed:** 2026-11-28
 
 ## D-038 · Limit daily and simultaneous laundry reservations
 - **Status:** approved
@@ -388,3 +383,158 @@
   limits. The separate rolling seven-day quota is tracked in
   [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
 - **Confirmed:** 2026-11-28
+
+## D-039 · Apply separate rolling usage quotas for washers and dryers
+- **Status:** approved
+- **Rule:** In the two laundry rooms and the drying room, apply separate
+  per-resident rolling seven-day quotas for washers and dryers. Start at 1,800
+  washer minutes and 2,400 dryer minutes. The Administrator can edit both
+  quotas in the application. Apply D-038's daily and simultaneous limits as well.
+- **Counting:** Check planned usage when creating a calendar Reservation or
+  accepting a Live-queue or restoration offer. A cancellation before use
+  releases the planned minutes. When the resident finishes early, charge the
+  elapsed usage and release the unused minutes. Additional usage permitted at
+  closing under D-043 counts toward the corresponding quota.
+- **Why:** The owner based the starting limits on five operating days, two
+  Reservations per day and the standard cycle maxima of three hours for a
+  washer and four hours for a dryer.
+- **Evidence:** The owner confirmed the quotas and the early-finish rule in
+  [Q-005](../OPEN-QUESTIONS.md#q-005--which-business-rules-and-users-should-the-product-support).
+  Implementation is tracked in [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
+
+## D-040 · Show residents their quota in the equipment calendar
+- **Status:** approved
+- **Rule:** Show the configured quota for the selected equipment type in the
+  Reservation calendar. After the resident selects a start time, show the
+  longest single usage duration the quota allows from that time, within the
+  equipment's operating hours and cycle limits. Use only the signed-in
+  resident's usage records and warn if their selected duration exceeds the
+  preview. Recheck the quota when they submit the Reservation.
+- **Why:** The resident can choose a suitable duration before confirming, even
+  when quota availability changes between days or times.
+- **Evidence:** The owner requested the calendar display and approved its plan.
+  See [Q-015](../OPEN-QUESTIONS.md#q-015--what-quota-information-should-residents-see).
+- **Confirmed:** 2026-11-29
+
+## D-042 · Let operators configure the laundry schedule and notify residents of changes
+- **Status:** superseded-by D-043
+- **Rule:** Admin and Administrator edit one weekly schedule shared by both
+  laundry rooms and the drying room. A day is closed or has one same-day
+  interval in Europe/Bucharest. A dated exception replaces that day's weekly
+  window. Start with weekdays 08:00–20:00, 180 washer minutes and 240 dryer
+  minutes. Operators can edit both maximum cycle durations. Reject a change
+  that would put an existing active Reservation or unexpired offer outside
+  the resulting schedule or duration limits.
+- **Closing:** Keep ten minutes of handover for ordinary Reservations. A
+  Reservation ending at the effective closing time skips handover and can
+  use up to 15 minutes beyond the configured maximum. The extra usage counts
+  toward the corresponding rolling quota.
+- **Live-queue:** Allow one active entry per resident on working equipment
+  during the current operating day. The resident chooses the duration and
+  can start now or accept a same-day future opening. Reservations and active
+  restoration holds keep their intervals. Select the earliest eligible entrant
+  whose cycle and applicable handover fit. Keep the positions of entrants who
+  do not fit. Offers last up to five minutes and end earlier if the cycle needs
+  to start sooner. Decline and expiry end the entry with no strike. Entries
+  still waiting expire when the effective day closes. Other free intervals
+  stay bookable through the calendar. Residents can finish any ongoing
+  Reservation early and can record actual use in the reception notebook.
+  Inspection pauses the queue and preserves positions. Confirmed defects
+  close affected entries with “Echipament defect” and notify them once.
+- **Restoration:** If service resumes before the original start, offer the
+  original slot. After it starts, offer the remainder when at least 60
+  minutes of use remain. In both cases the offered interval must fit the
+  effective schedule. Otherwise send the notice inviting the resident to
+  choose another interval. A valid offer protects the interval for up to
+  five minutes, creates a replacement when accepted, and retains the original
+  cancellation. A declined or expired offer releases the hold.
+- **End reminder:** Deliver a single in-app and opt-in Web Push reminder
+  15 minutes before the stored end of use on available equipment. Exclude
+  cancelled Reservations, early finishes, cycles shorter than 15 minutes
+  and Reservations created after the reminder was due. After a worker
+  restart, process an unsent reminder while use continues. Stop pending push
+  delivery at the end of use. Remove expired subscriptions. D-036 governs email.
+- **Policy notices:** Publish an in-app notice to residents after a dated
+  exception changes the effective hours or an operator changes a rolling
+  quota. Also enqueue Web Push for their opted-in devices. Include the date
+  and effective hours for the shared schedule or the new quota values for
+  the equipment types affected. Repeating a save with the same effective
+  values creates no additional notice.
+- **Why:** Operators can manage quiet hours and one-day changes in the app.
+  Residents can plan around rule changes and keep existing bookings.
+- **Evidence:** The owner approved the configurable schedule plan and chose
+  in-app and Web Push delivery for dated exceptions and quota changes.
+
+## D-043 · Let operators configure the laundry schedule and notify residents of changes
+- **Status:** approved
+- **Rule:** Admin and Administrator edit one weekly schedule shared by both
+  laundry rooms and the drying room. A day is closed or has one same-day
+  interval in Europe/Bucharest. A dated exception replaces that day's weekly
+  window. Start with weekdays 08:00–20:00, 180 washer minutes and 240 dryer
+  minutes. Operators can edit both maximum cycle durations. Reject a change
+  that would put an existing active Reservation or unexpired offer outside
+  the resulting schedule or duration limits.
+- **Closing:** Keep ten minutes of handover for ordinary Reservations. A
+  Reservation ending at the effective closing time skips handover and can
+  use up to 15 minutes beyond the configured maximum. The extra usage counts
+  toward the corresponding rolling quota.
+- **Live-queue:** Allow one active entry per resident on working equipment
+  during the current operating day. The resident chooses the duration and
+  can start now or accept a same-day future opening. Reservations and active
+  restoration holds keep their intervals. Select the earliest eligible entrant
+  whose cycle and applicable handover fit. Keep the positions of entrants who
+  do not fit. Offers last up to five minutes and end earlier if the cycle needs
+  to start sooner. Decline and expiry end the entry with no strike. Entries
+  still waiting expire when the effective day closes. Other free intervals
+  stay bookable through the calendar. Residents can finish any ongoing
+  Reservation early and can record actual use in the reception notebook.
+  Inspection pauses the queue and preserves positions. Confirmed defects
+  close affected entries with “Echipament defect” and notify them once.
+- **Restoration:** If service resumes before the original start, offer the
+  original slot. After it starts, offer the remainder when at least 60
+  minutes of use remain. In both cases the offered interval must fit the
+  effective schedule. Otherwise send the notice inviting the resident to
+  choose another interval. A valid offer protects the interval for up to
+  five minutes, creates a replacement when accepted, and retains the original
+  cancellation. A declined or expired offer releases the hold.
+- **End reminder:** Deliver a single in-app and opt-in Web Push reminder
+  15 minutes before the stored end of use on available equipment. Exclude
+  cancelled Reservations, early finishes, cycles shorter than 15 minutes
+  and Reservations created after the reminder was due. After a worker
+  restart, process an unsent reminder while use continues. Stop pending push
+  delivery at the end of use. Remove expired subscriptions. D-044 governs email.
+- **Policy notices:** Publish one in-app notice to residents when an operator
+  changes the weekly hours, a dated exception changes the effective hours, or
+  an operator changes a rolling quota. Also enqueue Web Push for opted-in
+  devices. For a weekly change, list each changed weekday and its new hours
+  or closure. For a dated exception, include the date and effective hours.
+  For a quota change, include the new values for the equipment types
+  affected. Repeating a save with the same effective values creates no
+  additional notice.
+- **Why:** Operators can manage quiet hours and one-day changes in the app.
+  Residents can plan around rule changes and keep existing bookings.
+- **Evidence:** The owner approved the configurable schedule plan and chose
+  in-app and Web Push delivery. After verifying on the phone, the owner
+  extended the same delivery to weekly hours.
+
+## D-044 · Send push-eligible laundry notices by email without a registered device
+- **Status:** approved
+- **Rule:** Keep each notice in the application. For a push-eligible notice,
+  select Web Push if the recipient has a registered subscription when the
+  notice is created, or select email to the account address when they have
+  none. Apply this to both Reservation reminders, the start alert, Live-queue
+  offers, equipment notices, new and resolved report alerts, administrator
+  announcements, and schedule, exception and quota notices. Subscription
+  changes affect future notices. D-037 governs access requests.
+- **Delivery:** Persist one email job per notice in the transaction that creates
+  it. Check timing and current offer or Reservation state before delivery.
+  Skip expired or inactive offers and reminders. Retry explicit temporary SMTP
+  rejection while a timed notice is relevant. For notices without a deadline,
+  use up to three attempts. An unknown SMTP result closes the claim.
+- **Message:** Include the notice text and a link to the authenticated notice.
+  Photos and other attachments stay in the application.
+- **Why:** Recipients without Web Push get the same alerts through their
+  account address.
+- **Evidence:** The owner confirmed the phone Push test and approved email
+  fallback for all Web Push alert types that lacked it.
+- **Confirmed:** 2026-11-30

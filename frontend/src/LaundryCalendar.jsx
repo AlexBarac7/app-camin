@@ -20,6 +20,13 @@ const primary = 'camin-primary';
 const time = value => timeFormat.format(new Date(value));
 const interval = (start, end) => time(start) + '–' + time(end);
 
+function usageDuration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${remainder} min`;
+  return remainder ? `${hours} h ${remainder} min` : `${hours} h`;
+}
+
 export function upcomingInterval({ startsAt, endsAt }) {
   return dayFormat.format(new Date(dateFormat.format(new Date(startsAt)))) + ', ' + interval(startsAt, endsAt);
 }
@@ -46,11 +53,13 @@ function calendarBlocks(calendar, now) {
   for (const reservation of intervals) {
     const start = +new Date(reservation.startsAt);
     const end = +new Date(reservation.endsAt);
-    if (start > cursor) blocks.push({ start: cursor, end: Math.min(start, closes) });
+    if (calendar.open && start > cursor && cursor < closes) {
+      blocks.push({ start: cursor, end: Math.min(start, closes) });
+    }
     blocks.push({ start, end, reservation });
     cursor = Math.max(cursor, end);
   }
-  if (cursor < closes) blocks.push({ start: cursor, end: closes });
+  if (calendar.open && cursor < closes) blocks.push({ start: cursor, end: closes });
   const earliest = Math.ceil(now / step) * step;
   return blocks.map(block => block.reservation ? block : { ...block, start: Math.max(block.start, earliest) })
     .filter(block => block.reservation || block.start < block.end);
@@ -93,6 +102,7 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
   const [elapsed, setElapsed] = useState(0);
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [quotaPreview, setQuotaPreview] = useState(null);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [showJoin, setShowJoin] = useState(false);
@@ -197,7 +207,8 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
         const response = await request(endpoint + '/calendar?day=' + candidate);
         const next = await response.json();
         const now = Date.parse(next.now);
-        if (next.open && next.bookable && bookingOptions(next, calendarBlocks(next, now), now, maxUse).size) {
+        if (next.open && next.bookable &&
+          bookingOptions(next, calendarBlocks(next, now), now, next.maximumCycleMinutes * minute).size) {
           onNextDay(candidate);
           return;
         }
@@ -219,8 +230,8 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
     const timer = setTimeout(() => setRevision(value => value + 1), Math.max(0, delay));
     return () => clearTimeout(timer);
   }, [data, nextHoldExpiration]);
-  const blocks = calendar?.open ? calendarBlocks(calendar, currentTime) : [];
-  const maxUse = (machine.type === 'dryer' ? 240 : 180) * minute;
+  const blocks = calendar ? calendarBlocks(calendar, currentTime) : [];
+  const maxUse = (calendar?.maximumCycleMinutes ?? 0) * minute;
   const suspension = Date.parse(calendar?.suspension?.until) > currentTime ? calendar.suspension : null;
   const options = calendar?.open && calendar.bookable && !suspension
     ? bookingOptions(calendar, blocks, currentTime, maxUse)
@@ -232,7 +243,25 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
   const endings = options.get(start) ?? [];
   const end = endings.includes(selection.end) ? selection.end : 0;
   const useEnd = end && (end === +new Date(calendar.closesAt) ? end : end - handover);
+  const quota = quotaPreview?.start === start && quotaPreview.snapshot === data ? quotaPreview : null;
+  const quotaMinutes = quota?.quotaMinutes ?? calendar?.usageQuotaMinutes;
+  const overQuota = end > 0 && quota?.availableMinutes < (useEnd - start) / minute;
   const queueHelp = 'ajutor-coada-' + machine.id;
+
+  useEffect(() => {
+    if (!start || !data) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ startsAt: new Date(start).toISOString() });
+    request(endpoint + '/quota-availability?' + params, { signal: controller.signal })
+      .then(response => response.json())
+      .then(result => {
+        if (!controller.signal.aborted) setQuotaPreview({ ...result, start, snapshot: data });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setQuotaPreview({ error: true, start, snapshot: data });
+      });
+    return () => controller.abort();
+  }, [endpoint, start, data]);
 
   return (
     <div className="booking-layout">
@@ -340,6 +369,8 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
       </div>
       <div className="camin-panel booking-selection">
         <h3>Alege intervalul</h3>
+        {Number.isInteger(quotaMinutes) && <p>Cota ta pe 7 zile pentru {machine.type === 'washer' ? 'spălare' : 'uscare'} ·
+          {' '}<strong>{usageDuration(quotaMinutes)}</strong></p>}
         <p className="camin-muted">{dayFormat.format(new Date(day))}</p>
         {suspension && <p className="camin-notice" data-tone="warning">
           Rezervările sunt suspendate până la {suspensionFormat.format(new Date(suspension.until))}. {suspension.reason}
@@ -362,6 +393,15 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
                   <option value={0} disabled>Alege ora</option>
                   {endings.map(value => <option key={value} value={value}>{time(value)}</option>)}
                 </select>
+              </div>
+              <div aria-live="polite">
+                {start > 0 && (!quota ? <p className="camin-muted">Se verifică minutele disponibile…</p>
+                  : quota.error ? <p className="camin-muted">Momentan nu putem afișa minutele disponibile.</p>
+                  : <p>La {time(start)}, cota îți permite cel mult <strong>{usageDuration(quota.availableMinutes)}</strong>
+                    {' '}de utilizare într-o rezervare.</p>)}
+                {overQuota && <p className="camin-notice" data-tone="warning">
+                  Durata aleasă depășește cota disponibilă la această oră.
+                </p>}
               </div>
               <div aria-live="polite" className="booking-recap">
                 {end > 0 && <>

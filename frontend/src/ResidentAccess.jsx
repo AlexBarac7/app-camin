@@ -1,7 +1,7 @@
 import LaundryStatus from './LaundryStatus.jsx';
 import { useEffect, useRef, useState } from 'react';
 import LaundryCalendar, { upcomingInterval } from './LaundryCalendar.jsx';
-import Notifications, { disableDevicePush, syncDeviceBadge } from './Notifications.jsx';
+import Notifications, { pauseDevicePush, restoreDevicePush, syncDeviceBadge } from './Notifications.jsx';
 import LaundryReports, { ReportEquipment } from './LaundryReports.jsx';
 import UsageGuide from './UsageGuide.jsx';
 import GuideLink, { guidePath } from './GuideLink.jsx';
@@ -112,6 +112,7 @@ export function AccessForm({ activation = false, reset = false, embedded = false
         window.location.replace('/autentificare');
         return;
       }
+      await restoreDevicePush(data.get('email')).catch(() => {});
       if ((await response.json().catch(() => null))?.showWelcome === true) {
         onFirstLogin();
         return;
@@ -190,11 +191,12 @@ function Account({ account }) {
     setPending(true);
     setError('');
     try {
-      await disableDevicePush().catch(() => {});
+      await pauseDevicePush(account.email).catch(() => {});
       await authRequest('logout', {});
       await syncDeviceBadge(0);
       window.location.replace('/autentificare');
     } catch {
+      await restoreDevicePush(account.email).catch(() => {});
       setError(unavailable);
       setPending(false);
     }
@@ -215,6 +217,7 @@ function Account({ account }) {
             <a className="underline" href="/admin/echipamente">Gestionează echipamentele</a>
             <a className="underline" href={operatorReportsPath}>Sesizări de întreținere</a>
             <a className="underline" href="/admin/rezervari">Istoricul rezervărilor</a>
+            <a className="underline" href="/admin/statistici">Statistici</a>
             {account.role === 'admin' && <>
               <a className="underline" href="/admin/stare-servicii">Starea serviciilor</a>
               <a className="underline" href="/admin/baza-de-date">Baza de date</a>
@@ -236,7 +239,7 @@ const laundryRooms = [
   { id: 'uscatorie', path: '/spalatorie/uscatorie', name: 'Uscătoria', accent: 'dry' },
 ];
 
-function ResidentNav({ inboxUnreadCount, canManage }) {
+function ResidentNav({ inboxUnreadCount, canManage, email }) {
   const [unreadCount, setUnreadCount] = useState(null);
   useEffect(() => {
     if (route === '/notificari') return;
@@ -269,7 +272,7 @@ function ResidentNav({ inboxUnreadCount, canManage }) {
     };
   }, []);
   const count = route === '/notificari' ? inboxUnreadCount : unreadCount;
-  useEffect(() => { void syncDeviceBadge(count); }, [count]);
+  useEffect(() => { void syncDeviceBadge(count, email); }, [count, email]);
   return (
     <nav id="resident-navigation" aria-label="Navigare principală" className="resident-navigation">
       {[['/resurse', 'Resurse', 'resources'],
@@ -348,7 +351,7 @@ function EquipmentCard({ machine, selected, onSelect, onChange, canReport }) {
       <div className="equipment-card-actions">
         <div className="grid gap-2 text-sm">
           <p><strong>Stare tehnică</strong> · <LaundryStatus status={machine.technicalStatus}>{technicalStatus[machine.technicalStatus]}</LaundryStatus></p>
-          <p><strong>Program</strong> · luni–vineri, 08:00–20:00</p>
+          <p><strong>Program</strong> · Vezi zilele și orele disponibile în calendar.</p>
         </div>
         <div className="grid items-start gap-3">
           <button type="button" className={machine.status === 'available' && !selected ? buttonStyle : 'camin-control'}
@@ -519,7 +522,8 @@ export default function ResidentAccess() {
   else if (guide) content = <UsageGuide reportsPath={canManage ? operatorReportsPath : personalReportsPath} canManage={canManage} />;
   else if (route === '/cont') content = <Account account={account} />;
   else if (route === '/am-uitat-parola') content = <PasswordResetRequest />;
-  else if (inbox) content = <Notifications onUnreadCount={setInboxUnreadCount} canAnnounce={account.role === 'administrator'} />;
+  else if (inbox) content = <Notifications onUnreadCount={setInboxUnreadCount}
+    canAnnounce={account.role === 'administrator'} email={account.email} />;
   else if (route === operatorReportsPath) content = canManage
     ? <LaundryReports operator heading={headings[route]} />
     : <div className="grid gap-3"><h1>Acces interzis</h1><a className={authLinkStyle} href={personalReportsPath}>Sesizările mele</a></div>;
@@ -533,7 +537,7 @@ export default function ResidentAccess() {
     <div className="camin-design resident-shell">
       <aside className="resident-sidebar">
         <CaminBrand />
-        {account && <ResidentNav inboxUnreadCount={inboxUnreadCount} canManage={canManage} />}
+        {account && <ResidentNav inboxUnreadCount={inboxUnreadCount} canManage={canManage} email={account.email} />}
       </aside>
       <main className="resident-page">
         <div className="resident-toolbar">

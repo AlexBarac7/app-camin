@@ -2,6 +2,11 @@
 
 Sinteză pentru proiectul app-camin a informațiilor obținute în urma discuțiilor cu administratorul căminului și cu șefa de cămin.
 
+## Persoane contactate
+
+- **Alina Gandila**, administrator al Căminului 3.
+- **Flavia**, șefa de cămin.
+
 ## Spălătorie și uscătorie
 
 Cele două spălătorii și uscătoria se află la subsol. Toți studenții cazați au acces la aceste spații. Programul comunicat pentru spălătorie este de luni până vineri, între **08:00 și 20:00**. Notițele nu precizează un program separat pentru uscătorie.

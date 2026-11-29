@@ -27,6 +27,7 @@ const noticeLabels = {
   'reservation-start': ['Rezervarea ta a început', 'calendar', 'info'],
   'queue-turn': ['Interval disponibil astăzi', 'queue', 'info'],
   announcement: ['Notificare de la Administrator', 'bell', 'info'],
+  'laundry-policy': ['Reguli de utilizare', 'bell', 'info'],
 };
 const timeZone = 'Europe/Bucharest';
 const dateTime = new Intl.DateTimeFormat('ro-RO', {
@@ -37,35 +38,83 @@ const dayKey = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' }
 const noticeDay = new Intl.DateTimeFormat('ro-RO', { timeZone, dateStyle: 'long' });
 const pushSupported = () => window.isSecureContext &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOwnerKey = 'camin-push-owner';
 let badgeRevision = 0;
 
-export async function syncDeviceBadge(unreadCount) {
+async function pushOwner(email) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email.trim().toLowerCase()));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function storedPushOwner() {
+  try { return localStorage.getItem(pushOwnerKey); }
+  catch { return null; }
+}
+
+async function rememberDevicePush(email, state = 'active') {
+  try {
+    localStorage.setItem(pushOwnerKey, state + ':' + await pushOwner(email));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function deviceBelongsTo(email) {
+  const owner = storedPushOwner()?.split(':')[1];
+  return !owner || await pushOwner(email) === owner;
+}
+
+const devicePushState = () => storedPushOwner()?.split(':')[0];
+const devicePushActive = () => (devicePushState() ?? 'active') === 'active';
+
+export async function syncDeviceBadge(unreadCount, email) {
   if (!Number.isSafeInteger(unreadCount) || unreadCount < 0 || typeof navigator.setAppBadge !== 'function') return;
   const revision = ++badgeRevision;
   try {
     const registration = unreadCount > 0 && await navigator.serviceWorker?.getRegistration();
-    const subscribed = registration && await registration.pushManager.getSubscription();
+    const subscribed = registration && devicePushActive() && await deviceBelongsTo(email)
+      && await registration.pushManager.getSubscription();
     if (revision === badgeRevision) await navigator.setAppBadge(subscribed ? unreadCount : 0);
   } catch {
     // Badges are optional and can be disabled in the device settings.
   }
 }
 
-async function send(path, method, body) {
-  return fetch(endpoint + path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function send(path, method, body, signal) {
+  return fetch(endpoint + path, { method, signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-export async function disableDevicePush(subscription) {
-  const registration = !subscription && await navigator.serviceWorker?.getRegistration();
-  const device = subscription ?? await registration?.pushManager.getSubscription();
+export async function pauseDevicePush(email) {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  const device = await registration?.pushManager.getSubscription();
   if (!device) return;
-  const response = await send('/push-subscription', 'DELETE', { endpoint: device.endpoint });
-  if (!response.ok && response.status !== 401) throw new Error(unavailable);
+  try {
+    const response = await send('/push-subscription', 'DELETE', { endpoint: device.endpoint }, AbortSignal.timeout?.(3000));
+    if (response.ok) {
+      if (response.headers.get('X-Push-Subscription-Removed') === 'true') {
+        if (await rememberDevicePush(email, 'paused')) return;
+      } else if (storedPushOwner()) return;
+    }
+  } catch {
+    // If detaching fails, stop delivery on the browser as a fallback.
+  }
   await device.unsubscribe();
 }
 
-function PushControls({ publicKey, unreadCount }) {
+export async function restoreDevicePush(email) {
+  if (!pushSupported() || Notification.permission !== 'granted' ||
+      !['active', 'paused'].includes(devicePushState()) || !await deviceBelongsTo(email)) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const device = await registration?.pushManager.getSubscription();
+  if (!device) return;
+  const response = await send('/push-subscription', 'PUT', device.toJSON(), AbortSignal.timeout?.(3000));
+  if (response.ok) await rememberDevicePush(email);
+}
+
+function PushControls({ publicKey, unreadCount, email }) {
   const [registration, setRegistration] = useState(null);
+  const [availableDevice, setAvailableDevice] = useState(null);
   const [subscription, setSubscription] = useState(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -77,34 +126,44 @@ function PushControls({ publicKey, unreadCount }) {
       .then(() => navigator.serviceWorker.ready)
       .then(async worker => {
         const device = await worker.pushManager.getSubscription();
+        const isActive = Notification.permission === 'granted' && devicePushActive() && await deviceBelongsTo(email);
         if (!active) return;
         setRegistration(worker);
-        setSubscription(device);
+        setAvailableDevice(device);
+        setSubscription(isActive ? device : null);
       })
       .catch(() => { if (active) setFeedback('Alertele nu sunt disponibile în acest browser.'); });
     return () => { active = false; };
-  }, [publicKey, supported]);
+  }, [publicKey, supported, email]);
 
   async function toggle() {
     setBusy(true);
     setFeedback('');
-    let device;
+    let createdDevice;
     try {
       if (subscription) {
-        await disableDevicePush(subscription);
+        const response = await send('/push-subscription', 'DELETE', { endpoint: subscription.endpoint });
+        if (!response.ok && response.status !== 401) throw new Error(unavailable);
+        await rememberDevicePush(email, 'disabled');
+        await subscription.unsubscribe().catch(() => {});
+        setAvailableDevice(null);
         setSubscription(null);
         void syncDeviceBadge(0);
         setFeedback('Alertele sunt dezactivate pe acest dispozitiv.');
       } else {
-        device = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+        if (Notification.permission === 'denied') throw new Error(unavailable);
+        const device = availableDevice ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+        if (!availableDevice) createdDevice = device;
         const response = await send('/push-subscription', 'PUT', device.toJSON());
         if (!response.ok) throw new Error(unavailable);
+        await rememberDevicePush(email);
+        setAvailableDevice(device);
         setSubscription(device);
-        void syncDeviceBadge(unreadCount);
+        void syncDeviceBadge(unreadCount, email);
         setFeedback('Alertele sunt activate pe acest dispozitiv.');
       }
     } catch {
-      if (device) await device.unsubscribe().catch(() => {});
+      if (createdDevice) await createdDevice.unsubscribe().catch(() => {});
       setFeedback(Notification.permission === 'denied'
         ? 'Permite notificările pentru aplicație în setările dispozitivului.' : unavailable);
     } finally {
@@ -208,7 +267,7 @@ function NotificationCard({ item, now, target, busy, reading, onAnswer, onMarkRe
   </li>;
 }
 
-export default function Notifications({ onUnreadCount, canAnnounce }) {
+export default function Notifications({ onUnreadCount, canAnnounce, email }) {
   const [snapshot, setSnapshot] = useState(null);
   const [time, setTime] = useState(() => performance.now());
   const [revision, refresh] = useState(0);
@@ -328,7 +387,7 @@ export default function Notifications({ onUnreadCount, canAnnounce }) {
         <summary className="portal-icon-button" aria-label="Setări pentru alertele pe dispozitiv" title="Setări pentru alertele pe dispozitiv">
           <PortalIcon name="settings" />
         </summary>
-        <div className="camin-panel"><PushControls publicKey={snapshot.pushPublicKey} unreadCount={unreadCount} /></div>
+        <div className="camin-panel"><PushControls publicKey={snapshot.pushPublicKey} unreadCount={unreadCount} email={email} /></div>
       </details>}
     </header>
     {canAnnounce && <AdminAnnouncements />}

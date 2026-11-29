@@ -272,6 +272,6 @@ export default function App() {
   if (path === '/') return <Welcome />;
   if (path === '/admin/cereri-acces') return <AdminAccessRequests />;
   if (path === '/admin/stare-servicii') return <ServiceStatus />;
-  if (path === '/admin/rezervari' || path === '/admin/baza-de-date') return <AdminData path={path} />;
+  if (['/admin/rezervari', '/admin/statistici', '/admin/baza-de-date'].includes(path)) return <AdminData path={path} />;
   return <Page title="Pagina nu a fost găsită"><HomeLink /></Page>;
 }

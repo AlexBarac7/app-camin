@@ -22,11 +22,14 @@
 - PATTERN-014 · Record an invitation attempt before handing it to SMTP · candidate
 - PATTERN-015 · Serialize credential changes and session creation on the account row · candidate
 - PATTERN-019 · Deduplicate publication retries by author and request ID · candidate
+- PATTERN-021 · Serialize shared schedule edits with equipment bookings · candidate
 
 ### [Laundry patterns](patterns/laundry-patterns.md)
 - PATTERN-016 · Rebuild the live queue view from committed state · candidate
 - PATTERN-017 · Serialize booking sanctions on the resident account · candidate
 - PATTERN-018 · Retry reminder email only after an explicit temporary rejection · candidate
+- PATTERN-020 · Evaluate rolling usage quotas at interval boundaries · candidate
+- PATTERN-022 · Select notification channels from one subscription snapshot · candidate
 
 ---
 
@@ -159,3 +162,11 @@
   keys, and a retry removes any copies its own transaction left unreferenced.
 - **Example:** backend/src/modules/notifications/announcements.routes.js and
   frontend/src/AdminAnnouncements.jsx.
+
+## PATTERN-021 · Serialize shared schedule edits with equipment bookings
+- **Status:** candidate
+- **How:** For infrequent edits shared by equipment, lock the affected
+  equipment rows in ascending ID order before editing or scanning protected
+  intervals. Existing booking and offer writers already lock their equipment.
+  Roll back the edit and any notices if it creates a new interval conflict.
+- **Example:** backend/src/modules/admin/laundry-schedule.js.

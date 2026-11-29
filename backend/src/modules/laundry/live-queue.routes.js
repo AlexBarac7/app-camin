@@ -3,18 +3,19 @@ import { transaction } from '../../db.js';
 import { sessionAccount } from '../auth/auth.routes.js';
 import { lockEquipment } from './condition.routes.js';
 import { advanceQueue, answerQueueOffer, withdrawQueueOffers } from './live-queue.js';
-import { queueDay } from './live-queue-rules.js';
-import { closingExtensionMinutes, maximumCycleMinutes } from './reservation-rules.js';
+import { currentSchedule, effectiveDay, scheduleDay } from './schedule.js';
+import { closingExtensionMinutes, residenceZone } from './reservation-rules.js';
 
 const unavailable = { message: 'Oferta nu mai este disponibilă.' };
 
 async function queueSnapshot(database, machineId, userId) {
   const { rows: [row] } = await database.query(`
-    SELECT machine.technical_status, entry.id, entry.duration_minutes, entry.machine_id,
+    SELECT machine.technical_status, machine.type, schedule.*, entry.id, entry.duration_minutes, entry.machine_id,
       (SELECT count(*)::integer FROM laundry_queue_entries earlier
        WHERE earlier.machine_id = machine.id AND earlier.ended_at IS NULL AND earlier.id < entry.id) AS ahead,
       offer.id AS offer_id, offer.immediate, offer.starts_at, offer.ends_at, offer.expires_at,
       md5(concat_ws('|',
+        schedule.revision,
         (SELECT string_agg(concat_ws(',', id, starts_at, use_ends_at, ends_at,
           CASE WHEN user_id = $2 THEN confirmed_at END, CASE WHEN user_id = $2 THEN attendance_excused_at END), '|' ORDER BY id)
          FROM laundry_reservations WHERE machine_id = machine.id AND cancelled_at IS NULL
@@ -28,13 +29,14 @@ async function queueSnapshot(database, machineId, userId) {
       )) AS calendar_version,
       statement_timestamp() AS now
     FROM laundry_machines machine
+    CROSS JOIN laundry_schedule_for((statement_timestamp() AT TIME ZONE $3)::date) schedule
     LEFT JOIN laundry_queue_entries entry ON entry.user_id = $2 AND entry.ended_at IS NULL
     LEFT JOIN laundry_queue_offers offer ON offer.entry_id = entry.id AND offer.status = 'pending'
       AND offer.expires_at > statement_timestamp() AND offer.machine_id = machine.id
-    WHERE machine.id = $1 AND machine.room IS NOT NULL`, [machineId, userId]);
+    WHERE machine.id = $1 AND machine.room IS NOT NULL`, [machineId, userId, residenceZone]);
   if (!row) return null;
   const here = String(row.machine_id) === machineId;
-  const day = queueDay(row.now);
+  const day = scheduleDay(row, row.type, effectiveDay(row.now), row.now);
   return {
     day: day.day, open: day.open, technicalStatus: row.technical_status, calendarVersion: row.calendar_version,
     joinedElsewhere: !!row.id && !here,
@@ -61,9 +63,9 @@ export function liveQueueRoutes(database) {
   };
 
   router.post('/:machineId/queue', json({ limit: '1kb' }), withMachine(async (client, machine, now, userId, req) => {
-    const { day, open } = queueDay(now);
+    const { day, open, maximumCycleMinutes } = await currentSchedule(client, machine.type, now);
     const duration = req.body?.durationMinutes;
-    if (!Number.isInteger(duration) || duration < 1 || duration > maximumCycleMinutes(machine.type) + closingExtensionMinutes) {
+    if (!Number.isInteger(duration) || duration < 1 || duration > maximumCycleMinutes + closingExtensionMinutes) {
       return [400, { message: 'Alege o durată validă pentru acest echipament.' }];
     }
     if (machine.technical_status !== 'working' || !open) {

@@ -12,6 +12,8 @@
 - C-001 · Technical health API · provided · _superseded-by C-002_
 - C-002 · Authorized service status and internal readiness · provided · _superseded-by C-003_
 - C-003 · Admin service status and internal readiness · provided
+- C-004 · Operator statistics · provided
+- C-005 · Laundry schedule and dated exceptions · provided
 
 ## Provided
 
@@ -63,6 +65,43 @@
 - **Evidence:** Owner approved the Admin-only technical pages and local test
   Admin exception.
 - **Confirmed:** 2026-11-26
+
+### C-004 · Operator statistics
+- **Status:** approved
+- **Interface:** `GET /api/admin/statistics` accepts either no dates or both
+  `from` and `to` as inclusive `YYYY-MM-DD` dates in `Europe/Bucharest`.
+  The default is today and the preceding six calendar days. Invalid ranges
+  return 400. Missing or expired sessions return 401 and authenticated residents
+  receive 403. Admin and Administrator receive 200 with `period` (the effective
+  `from` and `to`), `hourlyUsage` (rows of `room`, local `hour`, `minutes`),
+  `ranking` (rows of `email`, `washerMinutes`, `dryerMinutes`, `totalMinutes`
+  in descending total order), and `maintenance` (`resolvedCount` and
+  `averageMinutes`). Empty series are arrays with no rows. When no reports
+  were resolved, `averageMinutes` is null. Responses use `Cache-Control: no-store`.
+- **Consumers:** frontend/src/AdminData.jsx and
+  backend/test-integration/reservations.integration.js.
+- **Evidence:** The owner approved the statistics implementation plan and the
+  reporting definitions in [Q-016](OPEN-QUESTIONS.md#q-016--how-are-operator-statistics-calculated).
+- **Confirmed:** 2026-11-29
+
+### C-005 · Laundry schedule and dated exceptions
+- **Status:** approved
+- **Interface:** Operators can GET or PUT `/api/admin/laundry-schedule`.
+  GET returns `weekly` (seven entries from Monday, each a window or null),
+  `washerMinutes`, `dryerMinutes`, and `exceptions` (objects with `day` and
+  `hours`). PUT accepts the weekly entries and two duration fields. A window
+  has `opens` and `closes` in local HH:MM. PUT
+  `/api/admin/laundry-schedule/exceptions/:day` accepts a window or
+  `{ "closed": true }`. DELETE restores the weekly window for that date.
+  Invalid inputs return 400 and conflicting changes return 409 with the
+  conflicting interval in the message. Successful writes return 204.
+  The equipment calendar returns the effective `open`, `opensAt`, `closesAt`
+  and `maximumCycleMinutes` for the selected day. Closed days have null opening
+  and closing timestamps. Its Live-queue refresh version includes policy changes.
+- **Consumers:** frontend/src/AdminData.jsx; frontend/src/AdminLaundrySchedule.jsx;
+  frontend/src/LaundryCalendar.jsx; backend/test-integration/reservations.integration.js.
+- **Evidence:** The owner approved the configurable schedule and conflict plan in D-042.
+- **Confirmed:** 2026-11-29
 
 ## Consumed
 

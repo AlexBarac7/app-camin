@@ -4,6 +4,209 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Shorten and refresh repository documentation
+
+**Model:** GPT-6 (Codex).
+
+The owner asked to shorten the README and bring the technical documentation
+up to date. The README now covers the app's purpose, startup, environment
+variables, a short architecture diagram, implementation status and checks.
+The local development guide holds migration, test account, SMTP, Web Push and storage
+procedures. The architecture page describes the running modules, permissions
+and delivery flows. Updated the repository guide, screen registry and links
+in this journal that pointed to moved sections.
+
+Translated the design guide and screen registry into English. Reviewed other
+repository documentation for mixed-language prose. Preserved the project brief,
+interview, survey and quoted Romanian interface text as source material.
+
+Documented the invitation and SMTP flow in the README and credited the
+interview contacts using the names and roles supplied by the owner.
+
+Backend tests, the frontend build, ledger validation and the diff check
+passed. Verified relative documentation links and validated the Compose
+configuration in quiet mode.
+
+## 2026-11-30 · Restore device alerts after signing back in
+
+**Model:** GPT-6 (Codex).
+
+The owner reported that device alerts appeared disabled on every sign-in.
+Sign-out previously removed both the server registration and the browser
+subscription. It now detaches the server registration and remembers the
+account's choice on that origin. Signing back in to the same account reuses
+the browser subscription when browser permission remains granted. A new
+device still requires opt-in, and the disable button saves the opt-out.
+
+Chromium with simulated accounts and Push APIs verified reactivation after
+sign-in, account switching and explicit opt-out. The PostgreSQL suite
+verified that detaching reports whether that account owned the subscription.
+All 75 backend and integration tests, the frontend build, and the ledger
+and whitespace checks passed.
+
+## 2026-11-30 · Email fallback for Web Push alerts
+
+**Model:** GPT-6 (Codex).
+
+The owner confirmed that the schedule notifications appeared on a physical
+phone and approved extending email fallback to every Web Push alert.
+D-044 extends the end-reminder rule to reservations, Live-queue, equipment,
+maintenance, administrator announcements and changes to usage rules.
+Access requests keep their existing dedicated email delivery.
+
+Migration 031 preserves the existing end-reminder jobs and extends their
+queue. The notice and its delivery jobs share a subscription snapshot.
+The worker checks offer and Reservation state before sending, and each
+email links to its authenticated notice. Updated the README and the guide.
+The announcement test initially found no fallback job. The new tests
+then verified channel selection, concurrent claims and skipping expired
+offers and cancelled reminders. All 75 backend and PostgreSQL tests
+passed, along with the frontend build and ledger check. Mailpit verified
+the subject, message and link using a fictitious address. Applied the
+migration to the local development database.
+
+## 2026-11-30 · Document the laundry rules in the usage guide
+
+**Model:** GPT-6 (Codex).
+
+The owner requested a guide for Admin and Administrator covering the settings
+they can change and the messages residents receive. Added an operator-only
+topic in the existing guide. It explains the weekly schedule, maximum cycle
+durations, dated exceptions, conflicts with protected intervals, the daily
+limit and rolling quotas. The shared **Notificări** topic explains how a
+resident reads a dated exception and checks the calendar for that date.
+
+The frontend build, ledger check and diff check passed. Chromium verified
+the operator topic for Admin and Administrator and the shared topic for
+all three roles, using simulated sessions over the local HTTPS route.
+
+## 2026-11-29 · Notify residents when the weekly hours change
+
+**Model:** GPT-6 (Codex).
+
+During phone testing, the owner changed the weekly hours and found no notice
+in the resident account. The saved schedule was correct. The notification
+rule covered dated exceptions and quotas at that point. The owner approved
+including weekly changes, and D-043 superseded D-042.
+
+A successful weekly change now creates one notice listing the changed days
+and their new hours or closure. The save records in-app notices and Web Push
+jobs in the same transaction. An identical save creates no extra notice.
+The new integration case initially found zero notices and then verified one
+notice per resident, the opt-in Push delivery, and that a duration-only
+change creates no notice. All 44 reservation integration tests and 21
+backend tests passed. The frontend build and ledger check passed. After a
+backend restart, the private Tailscale HTTPS page returned HTTP 200.
+Physical-device receipt of the new Push message was left for manual testing.
+
+## 2026-11-29 · Configurable laundry hours and dated exceptions
+
+**Model:** GPT-6 (Codex).
+
+The owner approved a shared weekly schedule for both laundry rooms and the
+drying room, separate washer and dryer cycle maxima, and exceptions that
+replace the hours for one date. Admin and Administrator edit these settings
+under **Rezervări → Reguli de utilizare**. Migration 030 seeds the existing
+hours and durations. The same effective window governs the calendar, quota
+preview, Live-queue and restoration offers. The handover exception moves
+with closing time. A change that would invalidate a protected interval
+rolls back and identifies the conflict to the operator.
+
+The owner selected in-app and opt-in Web Push notices for effective dated
+exceptions and rolling quota changes. The transaction records the notice
+and delivery jobs alongside the change. Recorded the original policy in
+D-042, the API in C-005, and the locking approach as candidate PATTERN-021.
+
+All 73 backend and PostgreSQL tests passed, as did the frontend build and
+ledger check. The tests covered conflict rollback, repeated saves, the
+effective closing rule and a concurrent booking. Chromium verified saving
+an exception at phone and desktop widths and finding the resident notice
+in the inbox. Applied migration 030 to the local database. For phone
+testing, restored private HTTPS access over Tailscale and rebuilt the
+frontend so it served the updated Push service worker.
+
+## 2026-11-29 · Operator statistics
+
+**Model:** GPT-6 (Codex).
+
+The owner approved an operator-only **Statistici** page. It shows confirmed
+laundry minutes by room and local hour, a resident ranking split by washer
+and dryer use, and average elapsed resolution time for all maintenance
+reports resolved during the selected period. The default period includes
+today and the preceding six calendar days in Europe/Bucharest. Usage
+starts at confirmation and ends at the earlier of the recorded use end,
+an interruption or the time of calculation. PostgreSQL aggregates the
+existing data under C-004. Q-016 records the calculation rules.
+
+The new tests initially received HTTP 404 for the missing route. All 70
+backend and PostgreSQL tests passed after implementation. The frontend
+build, ledger check and Chromium checks at phone and desktop widths
+passed. The integration run used isolated PostgreSQL while Docker Desktop
+was stopped. At the owner's request, brought the local Compose stack back
+up with the existing database and committed the statistics as `30235fa`
+on `feat/admin-statistics`, based on `feat/laundry-daily-limits`.
+
+## 2026-11-29 · Show the resident's usage quota in the calendar
+
+**Model:** GPT-6 (Codex).
+
+The owner approved showing the equipment type's configured quota and the
+longest usage duration allowed by the quota from the selected start time.
+The equipment calendar warns before confirmation when the chosen duration
+exceeds that amount. The signed-in resident's preview is recalculated after
+cancellation or early finish. The final booking still checks the quota in its
+transaction. Recorded the approved behavior in D-040 and answered Q-015.
+Updated the architecture, README and resident guide.
+
+The preview evaluates the server's valid cycle ends together in PostgreSQL.
+It shares the rolling-window calculation with the three booking paths and
+requires no new migration. The five added cases cover the session and start
+validation, account and equipment separation, a window boundary and the
+booking verdict, cancellation and early finish, and the closing exception.
+The preview requests initially returned `404` before the route was added.
+All 36 reservation integration cases, 4 authentication integration cases,
+5 migration integration cases and 20 backend tests passed. The frontend
+build, ledger, diff and quiet Compose configuration checks also passed.
+The running frontend served the new calendar code and the backend readiness
+endpoint returned HTTP 200. The owner confirmed that the quota information
+displayed as expected in the browser with a resident account.
+
+## 2026-11-29 · Rolling seven-day laundry usage quotas
+
+**Model:** GPT-6 (Codex).
+
+The owner approved D-039 and its implementation plan for the two laundry rooms
+and the drying room. Each resident starts with separate quotas of 30 hours for
+washers and 40 hours for dryers in any 168-hour window. The existing daily
+and simultaneous Reservation limits also apply. Migration 029 adds both
+settings. Administrator and Admin can edit them under **Rezervări → Cote pe
+7 zile, per rezident**.
+
+Calendar bookings, Live-queue claims and restoration offers check the planned
+usage interval under the existing resident lock. The check excludes handover
+and includes usage allowed at closing. A cancellation before start releases
+the planned minutes. A no-show counts as zero usage. Ending a 60-minute
+Reservation after 40 minutes returns the unused 20 minutes to the quota.
+Lowering a quota preserves saved Reservations.
+
+Added 11 PostgreSQL test cases for the quotas, including pre-start cancellation,
+early finish, the 168-hour boundary, future and concurrent bookings, and
+offer acceptance. Before enforcement was added, over-quota bookings returned
+`201` where the tests expected `409`. All 31 reservation tests, 4 authentication
+integration tests, 5 migration integration tests and 20 backend tests passed.
+The frontend build, ledger lint, diff check and Compose configuration check
+also passed. Migration 029 first ran on disposable PostgreSQL.
+
+At the owner's request, rebuilt the backend, applied migration 029 to the
+existing local database, and started the Compose services with the existing
+configuration. The frontend returned HTTP 200. The quota endpoint returned
+401 through the frontend proxy without a session. PostgreSQL confirmed the
+starting quotas of 1,800 and 2,400 minutes and the daily limit of two.
+The owner confirmed the browser checklist passed. The quota change saved and
+persisted after reload. A second washer Reservation on another operating day
+was blocked while a dryer Reservation was allowed. Cancelling the first washer
+Reservation before start allowed the previously blocked booking.
+
 ## 2026-11-28 · End the Saturday laundry test
 
 **Model:** GPT-6 (Codex).
@@ -970,8 +1173,8 @@ sessions, then commit, push and verify GitHub Actions before merging.
 **What I got** — The `sessions:cleanup` command reuses the PostgreSQL connection
 and deletes rows whose expiry is at or before the statement timestamp. It
 reports the number deleted, closes the connection and returns a nonzero exit
-code on failure. The [README](README.md#clean-up-expired-sessions) documents local
-and Compose usage.
+code on failure. See [local development](docs/DEVELOPMENT.md#clean-up-expired-sessions)
+for local and Compose usage.
 
 **What I did with it** — I opened PR #5 after the branch was pushed and merged
 it after checking the PR and its CI results.
@@ -1000,8 +1203,8 @@ activate an account, sign in, see their email and sign out. Invitations
 are single-use and expire after 48 hours. Account creation and invitation
 consumption share one transaction. Sessions expire after 24 hours.
 PostgreSQL stores token digests and scrypt password hashes. The
-[README](README.md#local-resident-access) records the commands and
-[D-006](docs/agents/DECISIONS.md#d-006--activate-local-resident-accounts-by-invitation)
+[development guide](docs/DEVELOPMENT.md#local-resident-access) records the commands and
+[D-006](docs/agents/DECISIONS-SUPERSEDED.md#d-006--activate-local-resident-accounts-by-invitation)
 records the approved access rules.
 
 **What I did with it** — I ran the flow myself in a separate Compose preview
@@ -1034,7 +1237,7 @@ driver. It applies numbered SQL files in order and records the filename and
 SHA-256 checksum of each applied migration. Each file and its history entry
 commit together. A PostgreSQL advisory lock prevents concurrent applications,
 and a separate status command reads the history without changing the database.
-The [README](README.md#postgresql-migrations) documents the Compose commands
+The [development guide](docs/DEVELOPMENT.md#postgresql-migrations) documents the Compose commands
 and shows how to recover from a failed migration.
 
 **What I did with it** — I chose manual execution through Docker Compose,
@@ -1131,7 +1334,8 @@ Initialize the project, choose the stack with the owner, and provide an implemen
 2. Selected React, Tailwind CSS, and Vite for the frontend. Selected Node.js,
    Express, REST, and PostgreSQL for the backend. Selected Docker and Compose for local development.
 3. Delivered an implementation proposal covering the technical foundation and the order of future product work.
-   The [README roadmap](README.md#indicative-roadmap) records the project's staged approach.
+   The [original README roadmap](https://github.com/AlexBarac7/app-camin/blob/a63130c/README.md#indicative-roadmap)
+   records the project's staged approach.
 4. Implemented the foundation with separate frontend and backend directories, a status page, liveness
    and readiness endpoints, and a local PostgreSQL service. Git dates the foundation commit
    `a63130c` to 2026-11-12.

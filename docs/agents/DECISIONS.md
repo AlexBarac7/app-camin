@@ -16,16 +16,13 @@
 - D-009 · Notify only residents waiting to use defective equipment
 - D-010 · Cancel affected reservations and Live-queue entries when equipment is defective
 - D-011 · Use the application calendar for pilot laundry reservations · _proposed_ · [Laundry decisions](decisions/laundry-decisions.md)
-- D-013 · Allow extended laundry use for blocks ending at 20:00 · [Laundry decisions](decisions/laundry-decisions.md)
 - D-015 · Notify affected residents when equipment returns to service in time · [Laundry decisions](decisions/laundry-decisions.md)
-- D-016 · Offer a five-minute hold when laundry service resumes · [Laundry decisions](decisions/laundry-decisions.md)
 - D-017 · Deliver pilot equipment notifications in the app and through opt-in Web Push · [Laundry decisions](decisions/laundry-decisions.md)
 - D-018 · Keep resident notices unread until acknowledged · [Laundry decisions](decisions/laundry-decisions.md)
 - D-019 · Pilot digital reports for laundry equipment · [Laundry decisions](decisions/laundry-decisions.md)
 - D-020 · Extend maintenance reports to rooms and shared spaces · [Laundry decisions](decisions/laundry-decisions.md)
 - D-022 · Send approved invitations by email and let residents choose an eight-character password · [Admin data](decisions/admin-data.md)
 - D-023 · Let account holders reset their password by email · [Admin data](decisions/admin-data.md)
-- D-024 · Offer same-day laundry openings through Live-queue · [Laundry decisions](decisions/laundry-decisions.md)
 - D-025 · Welcome newly activated accounts at first sign-in · [Admin data](decisions/admin-data.md)
 - D-026 · Distinguish duplicate access requests and allow invitation replacement · [Admin data](decisions/admin-data.md)
 - D-027 · Reject pending access requests and notify the applicant · [Admin data](decisions/admin-data.md)
@@ -34,10 +31,12 @@
 - D-032 · Cancel only reservations starting during a laundry suspension · [Laundry decisions](decisions/laundry-decisions.md)
 - D-033 · Show each resident their strike count and notify them of corrections · [Laundry decisions](decisions/laundry-decisions.md)
 - D-034 · Show authorized operators whose reservation received a strike · [Laundry decisions](decisions/laundry-decisions.md)
-- D-035 · Remind residents 15 minutes before laundry use ends · [Laundry decisions](decisions/laundry-decisions.md)
-- D-036 · Send the end-of-use reminder by email without a registered push device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-037 · Alert Admin by Web Push and email about access requests · [Admin data](decisions/admin-data.md)
 - D-038 · Limit daily and simultaneous laundry reservations · [Laundry decisions](decisions/laundry-decisions.md)
+- D-039 · Apply separate rolling usage quotas for washers and dryers · [Laundry decisions](decisions/laundry-decisions.md)
+- D-040 · Show residents their quota in the equipment calendar · [Laundry decisions](decisions/laundry-decisions.md)
+- D-043 · Let operators configure the laundry schedule and notify residents of changes · [Laundry decisions](decisions/laundry-decisions.md)
+- D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 
 ---
 
