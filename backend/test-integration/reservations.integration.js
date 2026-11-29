@@ -10,6 +10,25 @@ import { runMigrations } from '../src/migrations.js';
 import { newToken, tokenHash } from '../src/modules/auth/credentials.js';
 import { dispatchPushDeliveries } from '../src/modules/notifications/push.js';
 
+function databaseWithClock(db, getClock) {
+  const withTestClock = (query, args = []) => {
+    const clock = getClock();
+    if (!clock || !/clock_timestamp\(\) AS now|statement_timestamp\(\)/.test(query)) return [query, args];
+    const parameter = '$' + (args.length + 1) + '::timestamptz';
+    return [query.replaceAll('clock_timestamp() AS now', parameter + ' AS now')
+      .replaceAll('statement_timestamp()', parameter), [...args, clock]];
+  };
+  return {
+    ...db,
+    query: (query, args) => db.query(...withTestClock(query, args)),
+    async connect() {
+      const client = await db.connect();
+      return { query: (query, args) => client.query(...withTestClock(query, args)),
+        release: discard => client.release(discard) };
+    },
+  };
+}
+
 test('authenticated laundry reservations on disposable PostgreSQL', async t => {
   assert.equal(process.env.PGDATABASE, 'app_camin_reservations_test');
   const db = createDatabase(loadDatabaseConfig());
@@ -30,7 +49,9 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
     async get(key) { return objects.get(key); },
     async remove(key) { objects.delete(key); },
   };
-  const server = createApp(db, undefined, 'fixture-public-key', photos).listen(0, '127.0.0.1');
+  let restorationClock;
+  const clockedDatabase = databaseWithClock(db, () => restorationClock);
+  const server = createApp(clockedDatabase, undefined, 'fixture-public-key', photos).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
   const { rows: users } = await db.query(
@@ -310,9 +331,10 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
   assert.ok(!(await notices(0)).some(item => item.machineId === spare.id));
   assert.equal((await book(0, 60, 75, spare.id)).status, 201);
   assert.equal((await book(1, 100, 130, spare.id)).status, 201);
+  restorationClock = at(-90);
   await db.query(`INSERT INTO laundry_reservations (machine_id,user_id,starts_at,use_ends_at,ends_at)
-    VALUES ($1,$2,now()-interval '5 minutes',now()+interval '70 minutes',now()+interval '80 minutes')`,
-  [spare.id, users[0].id]);
+    VALUES ($1,$2,$3::timestamptz-interval '5 minutes',$3::timestamptz+interval '70 minutes',
+      $3::timestamptz+interval '80 minutes')`, [spare.id, users[0].id, restorationClock]);
   assert.equal((await operateSpare('stop')).status, 204);
   assert.ok((await notices(0)).some(item => item.machineId === spare.id && item.message.includes('recupera hainele')));
   assert.equal((await operateSpare('restore')).status, 204);
@@ -327,6 +349,7 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
   const [acceptedData, replayedData] = await Promise.all([accepted.json(), replayed.json()]);
   assert.deepEqual(acceptedData, replayedData);
   const resumedResponse = await answer(ongoing, 0, 'accept');
+  restorationClock = null;
   assert.equal(resumedResponse.status, 201);
   const resumedData = await resumedResponse.json();
   const { rows: [resumed] } = await db.query(`
@@ -360,7 +383,12 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
   assert.equal((await db.query('SELECT 1 FROM push_deliveries WHERE notification_id = $1', [expiredNotice])).rowCount, 0);
   const retried = await db.query('SELECT 1 FROM push_deliveries WHERE attempts = 1 AND next_attempt_at > now()');
   assert.equal(retried.rowCount, sent.length);
-  assert.equal((await request(pushSubscription, 'DELETE', 1, subscription)).status, 204);
+  const removedDevice = await request(pushSubscription, 'DELETE', 1, subscription);
+  assert.equal(removedDevice.status, 204);
+  assert.equal(removedDevice.headers.get('x-push-subscription-removed'), 'true');
+  const alreadyRemoved = await request(pushSubscription, 'DELETE', 1, subscription);
+  assert.equal(alreadyRemoved.status, 204);
+  assert.equal(alreadyRemoved.headers.get('x-push-subscription-removed'), 'false');
   assert.equal((await db.query('SELECT 1 FROM push_deliveries')).rowCount, 0);
 
   assert.equal((await book(1, 160, 190, spare.id)).status, 201);
@@ -1210,10 +1238,15 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
     });
 
     await t.test('the end-of-use reminder falls back to email only without a push subscription', async () => {
-      const { dispatchEndReminderEmails } = await import('../src/modules/notifications/end-reminder-email.js');
+      const { dispatchNotificationEmails } = await import('../src/modules/notifications/notification-email.js');
       const emails = [];
+      await db.query(`
+        UPDATE laundry_notification_emails delivery SET next_attempt_at = NULL
+        FROM laundry_notifications notice
+        WHERE delivery.notification_id = notice.id AND notice.kind <> 'reservation-end-reminder'`);
       const dispatchEmail = (sender = async (to, message) => emails.push({ to, message })) =>
-        dispatchEndReminderEmails(database, sender);
+        dispatchNotificationEmails(database, (to, message, delivery) =>
+          delivery.kind === 'reservation-end-reminder' ? sender(to, message) : undefined);
 
       const { rows: [emailMachine] } = await db.query(`
         INSERT INTO laundry_machines (name, location, room, type, label, technical_status)
@@ -1362,6 +1395,11 @@ test('Administrator announcements reach resident accounts and track explicit con
   const [firstNotice] = await findNotices(first);
   const secondNotices = await findNotices(second);
   assert.equal(secondNotices.length, 1);
+  const emailJobs = await db.query(`
+    SELECT notification_id FROM laundry_notification_emails
+    WHERE notification_id = ANY($1::bigint[]) ORDER BY notification_id`,
+  [[firstNotice.id, secondNotices[0].id]]);
+  assert.deepEqual(emailJobs.rows.map(job => job.notification_id), [secondNotices[0].id]);
   assert.equal(firstNotice.message, message);
   assert.equal(firstNotice.announcement.id, id);
   assert.equal(firstNotice.announcement.confirmedAt, null);
@@ -1780,7 +1818,8 @@ test('operator statistics on disposable PostgreSQL', async t => {
   const db = createDatabase(loadDatabaseConfig());
   t.after(() => db.close());
   await runMigrations(db, fileURLToPath(new URL('../migrations/', import.meta.url)), 'apply');
-  const server = createApp(db).listen(0, '127.0.0.1');
+  let scheduleClock;
+  const server = createApp(databaseWithClock(db, () => scheduleClock)).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
   const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/admin/statistics';
@@ -1888,5 +1927,168 @@ test('operator statistics on disposable PostgreSQL', async t => {
     const response = await get(period);
     assert.equal(response.status, 200);
     assert.deepEqual((await response.json()).maintenance, { resolvedCount: 3, averageMinutes: 120 });
+  });
+
+  await t.test('operator exceptions change the booking calendar and protect existing reservations', async () => {
+    const base = endpoint.replace('/statistics', '/laundry-schedule');
+    const send = (url, account, method = 'GET', body) => fetch(url, {
+      method,
+      headers: { cookie: account.cookie, origin: 'http://localhost:5173', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await send(base, first)).status, 403);
+    assert.equal((await send(base, operator)).status, 200);
+    const { rows: [{ day }] } = await db.query(`
+      SELECT to_char(today + (12 - extract(isodow FROM today)::integer) % 7 + 1, 'YYYY-MM-DD') AS day
+      FROM (SELECT (statement_timestamp() AT TIME ZONE 'Europe/Bucharest')::date AS today) AS local`);
+    const exception = base + '/exceptions/' + day;
+    const calendar = endpoint.replace('/admin/statistics', '/laundry-machines/' + machines.washer + '/calendar?day=' + day);
+    const read = async () => (await send(calendar, first)).json();
+    await db.query(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+      VALUES ($1, 'https://fcm.googleapis.com/fcm/send/schedule-test', 'fixture', 'fixture')`, [first.id]);
+    const notices = async account => (await db.query(`
+      SELECT notice.message, delivery.subscription_id IS NOT NULL AS pushed
+      FROM laundry_notifications notice LEFT JOIN push_deliveries delivery ON delivery.notification_id = notice.id
+      WHERE notice.user_id = $1 AND kind = 'laundry-policy' ORDER BY notice.id`, [account.id])).rows;
+    assert.equal((await read()).open, false);
+    assert.equal((await send(exception, operator, 'PUT', { opens: '10:00', closes: '14:00' })).status, 204);
+    assert.equal((await send(exception, operator, 'PUT', { opens: '10:00', closes: '14:00' })).status, 204);
+    assert.equal((await notices(first)).length, 1);
+    assert.match((await notices(first))[0].message, /10:00.*14:00/);
+    assert.equal((await notices(first))[0].pushed, true);
+    assert.equal((await notices(second))[0].pushed, false);
+    assert.deepEqual(await notices(operator), []);
+    const saturday = await read();
+    assert.equal(saturday.open, true);
+    assert.equal(saturday.maximumCycleMinutes, 180);
+    const atHour = time => day + 'T' + time + ':00';
+    const { rows: [{ id }] } = await db.query(`
+      INSERT INTO laundry_reservations (user_id, machine_id, starts_at, use_ends_at, ends_at)
+      VALUES ($1, $2, $3::timestamp AT TIME ZONE 'Europe/Bucharest',
+        $4::timestamp AT TIME ZONE 'Europe/Bucharest', $5::timestamp AT TIME ZONE 'Europe/Bucharest')
+      RETURNING id`, [first.id, machines.washer, atHour('10:00'), atHour('11:00'), atHour('11:10')]);
+    assert.equal((await send(exception, operator, 'DELETE')).status, 409);
+    assert.equal((await notices(first)).length, 1);
+    assert.equal((await read()).open, true);
+    await db.query('UPDATE laundry_reservations SET cancelled_at = now() WHERE id = $1', [id]);
+    assert.equal((await send(exception, operator, 'DELETE')).status, 204);
+    assert.equal((await read()).open, false);
+    const quotas = endpoint.replace('/statistics', '/reservation-usage-quotas');
+    const quota = await (await send(quotas, operator)).json();
+    quota.washerMinutes -= 1;
+    assert.equal((await send(quotas, operator, 'PUT', quota)).status, 204);
+    assert.equal((await send(quotas, operator, 'PUT', quota)).status, 204);
+    assert.equal((await notices(first)).length, 3);
+    assert.match((await notices(first))[2].message, /modificat cota.*spălare/);
+    assert.equal((await notices(first))[2].pushed, true);
+  });
+
+  await t.test('duration changes drive the closing rule and a conflicting booking cannot race a closure', async () => {
+    const adminPath = endpoint.replace('/statistics', '/laundry-schedule');
+    const send = (url, account, method = 'GET', body) => fetch(url, {
+      method,
+      headers: { cookie: account.cookie, origin: 'http://localhost:5173', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const { rows: [{ id }] } = await db.query(`
+      INSERT INTO laundry_machines (name, location, room, type, label, technical_status)
+      VALUES ('Schedule fixture washer', 'Fixture', '1', 'washer', 'SCHEDULE', 'working') RETURNING id`);
+    scheduleClock = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const { rows: [{ day, start, end, tooEarly }] } = await db.query(`
+      SELECT to_char(candidate, 'YYYY-MM-DD') AS day,
+        (candidate + time '19:25') AT TIME ZONE 'Europe/Bucharest' AS start,
+        (candidate + time '23:00') AT TIME ZONE 'Europe/Bucharest' AS "end",
+        (candidate + time '19:20') AT TIME ZONE 'Europe/Bucharest' AS "tooEarly"
+      FROM (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Bucharest')::date + 1 AS candidate) dates`, [scheduleClock]);
+    const policy = await (await send(adminPath, operator)).json();
+    assert.equal((await send(adminPath, operator, 'PUT', { ...policy, washerMinutes: 200 })).status, 204);
+    assert.equal((await send(endpoint.replace('/statistics', '/reservation-usage-quotas'), operator, 'PUT',
+      { washerMinutes: 1800, dryerMinutes: 2400 })).status, 204);
+    const exceptionEndpoint = adminPath + '/exceptions/' + day;
+    assert.equal((await send(exceptionEndpoint, operator, 'PUT', { opens: '19:00', closes: '23:00' })).status, 204);
+    const machine = endpoint.replace('/admin/statistics', '/laundry-machines/' + id);
+    const preview = await send(machine + '/quota-availability?startsAt=' + encodeURIComponent(start.toISOString()), first);
+    assert.equal((await preview.json()).availableMinutes, 215);
+    assert.equal((await send(machine + '/reservations', first, 'POST', { startsAt: tooEarly, endsAt: end })).status, 400);
+    const [closure, booking] = await Promise.all([
+      send(exceptionEndpoint, operator, 'PUT', { closed: true }),
+      send(machine + '/reservations', first, 'POST', { startsAt: start, endsAt: end }),
+    ]);
+    assert.ok([[204, 400], [409, 201]].some(([closed, booked]) =>
+      closure.status === closed && booking.status === booked));
+  });
+
+  await t.test('weekly schedule changes notify residents once, with the changed days and hours', async () => {
+    const url = endpoint.replace('/statistics', '/laundry-schedule');
+    const original = await (await fetch(url, { headers: { cookie: operator.cookie } })).json();
+    const save = policy => fetch(url, {
+      method: 'PUT', body: JSON.stringify(policy),
+      headers: { cookie: operator.cookie, origin: 'http://localhost:5173', 'content-type': 'application/json' },
+    });
+    const notices = async account => (await db.query(`
+      SELECT notice.message, delivery.subscription_id IS NOT NULL AS pushed
+      FROM laundry_notifications notice LEFT JOIN push_deliveries delivery ON delivery.notification_id = notice.id
+      WHERE notice.user_id = $1 AND kind = 'laundry-policy' AND message LIKE 'Programul săptămânal%'
+      ORDER BY notice.id`, [account.id])).rows;
+
+    const weekly = [...original.weekly];
+    weekly[1] = { ...weekly[1], opens: '07:00' };
+    weekly[5] = { opens: '10:00', closes: '14:00' };
+    const revised = { ...original, weekly };
+    assert.equal((await save(revised)).status, 204);
+    assert.equal((await save(revised)).status, 204);
+    assert.equal((await save({ ...revised, washerMinutes: revised.washerMinutes + 5 })).status, 204);
+    const subscribed = await notices(first);
+    assert.equal(subscribed.length, 1);
+    assert.match(subscribed[0].message, /Marți: 07:00–20:00.*Sâmbătă: 10:00–14:00/);
+    assert.equal(subscribed[0].pushed, true);
+    assert.deepEqual(await notices(second), [{ message: subscribed[0].message, pushed: false }]);
+    assert.deepEqual(await notices(operator), []);
+  });
+
+  await t.test('fallback sends active reservation and queue alerts once and skips stale alerts', async () => {
+    const { notifyQueueTurn, notifyReservation } = await import('../src/modules/notifications/laundry-notifications.js');
+    const { dispatchNotificationEmails } = await import('../src/modules/notifications/notification-email.js');
+    await db.query('UPDATE laundry_notification_emails SET next_attempt_at = NULL');
+    const { rows: [machine] } = await db.query('SELECT * FROM laundry_machines WHERE id = $1', [machines.washer]);
+    const atMinutes = offset => new Date(+scheduleClock + offset * 60_000);
+    const createReservation = async (start, message) => {
+      const { rows: [reservation] } = await db.query(`
+        INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at)
+        VALUES ($1, $2, $3, $4, $5) RETURNING id, user_id`,
+      [machine.id, second.id, atMinutes(start), atMinutes(start + 30), atMinutes(start + 40)]);
+      await notifyReservation(db, machine, reservation, 'reservation-reminder', message, scheduleClock);
+      return reservation.id;
+    };
+    await createReservation(5, 'Rezervarea ta începe în curând.');
+    const cancelled = await createReservation(75, 'Rezervare anulată în test.');
+    await db.query('UPDATE laundry_reservations SET cancelled_at = $2 WHERE id = $1', [cancelled, scheduleClock]);
+
+    const queueOffer = async expired => {
+      const { rows: [{ id }] } = await db.query(`
+        INSERT INTO laundry_queue_entries (machine_id, user_id, day, duration_minutes, ended_at, end_reason)
+        VALUES ($1, $2, ($3::timestamptz AT TIME ZONE 'Europe/Bucharest')::date, 30, $4, $5) RETURNING id`,
+      [machine.id, second.id, scheduleClock, expired ? scheduleClock : null, expired ? 'Ofertă expirată' : null]);
+      const noticeId = await notifyQueueTurn(db, machine, second.id, true, scheduleClock);
+      await db.query(`
+        INSERT INTO laundry_queue_offers (entry_id, machine_id, notification_id, starts_at, ends_at, expires_at, immediate)
+        VALUES ($1, $2, $3, $4, $5, $6, true)`,
+      [id, machine.id, noticeId, atMinutes(-5), atMinutes(40), atMinutes(expired ? -1 : 5)]);
+      return noticeId;
+    };
+    await queueOffer(true);
+    const activeOffer = await queueOffer(false);
+
+    const emails = [];
+    const deliveryDb = databaseWithClock(db, () => scheduleClock);
+    const dispatch = () => dispatchNotificationEmails(deliveryDb, async (to, message, delivery) =>
+      emails.push({ to, kind: delivery.kind, id: delivery.notification_id, message }));
+    await Promise.all([dispatch(), dispatch()]);
+    await dispatch();
+    assert.deepEqual(emails.map(email => email.kind).sort(), ['queue-turn', 'reservation-reminder']);
+    assert.ok(emails.every(email => email.to === second.email));
+    const queueEmail = emails.find(email => email.kind === 'queue-turn');
+    assert.equal(queueEmail.id, activeOffer);
+    assert.match(queueEmail.message, /^E rândul tău\./);
   });
 });

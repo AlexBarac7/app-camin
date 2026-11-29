@@ -4,6 +4,125 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Restore device alerts after signing back in
+
+**Model:** GPT-6 (Codex).
+
+The owner reported that device alerts appeared disabled on every sign-in.
+Sign-out previously removed both the server registration and the browser
+subscription. It now detaches the server registration and remembers the
+account's choice on that origin. Signing back in to the same account reuses
+the browser subscription when browser permission remains granted. A new
+device still requires opt-in, and the disable button saves the opt-out.
+
+Chromium with simulated accounts and Push APIs verified reactivation after
+sign-in, account switching and explicit opt-out. The PostgreSQL suite
+verified that detaching reports whether that account owned the subscription.
+All 75 backend and integration tests, the frontend build, and the ledger
+and whitespace checks passed.
+
+## 2026-11-30 · Email fallback for Web Push alerts
+
+**Model:** GPT-6 (Codex).
+
+The owner confirmed that the schedule notifications appeared on a physical
+phone and approved extending email fallback to every Web Push alert.
+D-044 extends the end-reminder rule to reservations, Live-queue, equipment,
+maintenance, administrator announcements and changes to usage rules.
+Access requests keep their existing dedicated email delivery.
+
+Migration 031 preserves the existing end-reminder jobs and extends their
+queue. The notice and its delivery jobs share a subscription snapshot.
+The worker checks offer and Reservation state before sending, and each
+email links to its authenticated notice. Updated the README and the guide.
+The announcement test initially found no fallback job. The new tests
+then verified channel selection, concurrent claims and skipping expired
+offers and cancelled reminders. All 75 backend and PostgreSQL tests
+passed, along with the frontend build and ledger check. Mailpit verified
+the subject, message and link using a fictitious address. Applied the
+migration to the local development database.
+
+## 2026-11-30 · Document the laundry rules in the usage guide
+
+**Model:** GPT-6 (Codex).
+
+The owner requested a guide for Admin and Administrator covering the settings
+they can change and the messages residents receive. Added an operator-only
+topic in the existing guide. It explains the weekly schedule, maximum cycle
+durations, dated exceptions, conflicts with protected intervals, the daily
+limit and rolling quotas. The shared **Notificări** topic explains how a
+resident reads a dated exception and checks the calendar for that date.
+
+The frontend build, ledger check and diff check passed. Chromium verified
+the operator topic for Admin and Administrator and the shared topic for
+all three roles, using simulated sessions over the local HTTPS route.
+
+## 2026-11-29 · Notify residents when the weekly hours change
+
+**Model:** GPT-6 (Codex).
+
+During phone testing, the owner changed the weekly hours and found no notice
+in the resident account. The saved schedule was correct. The notification
+rule covered dated exceptions and quotas at that point. The owner approved
+including weekly changes, and D-043 superseded D-042.
+
+A successful weekly change now creates one notice listing the changed days
+and their new hours or closure. The save records in-app notices and Web Push
+jobs in the same transaction. An identical save creates no extra notice.
+The new integration case initially found zero notices and then verified one
+notice per resident, the opt-in Push delivery, and that a duration-only
+change creates no notice. All 44 reservation integration tests and 21
+backend tests passed. The frontend build and ledger check passed. After a
+backend restart, the private Tailscale HTTPS page returned HTTP 200.
+Physical-device receipt of the new Push message was left for manual testing.
+
+## 2026-11-29 · Configurable laundry hours and dated exceptions
+
+**Model:** GPT-6 (Codex).
+
+The owner approved a shared weekly schedule for both laundry rooms and the
+drying room, separate washer and dryer cycle maxima, and exceptions that
+replace the hours for one date. Admin and Administrator edit these settings
+under **Rezervări → Reguli de utilizare**. Migration 030 seeds the existing
+hours and durations. The same effective window governs the calendar, quota
+preview, Live-queue and restoration offers. The handover exception moves
+with closing time. A change that would invalidate a protected interval
+rolls back and identifies the conflict to the operator.
+
+The owner selected in-app and opt-in Web Push notices for effective dated
+exceptions and rolling quota changes. The transaction records the notice
+and delivery jobs alongside the change. Recorded the original policy in
+D-042, the API in C-005, and the locking approach as candidate PATTERN-021.
+
+All 73 backend and PostgreSQL tests passed, as did the frontend build and
+ledger check. The tests covered conflict rollback, repeated saves, the
+effective closing rule and a concurrent booking. Chromium verified saving
+an exception at phone and desktop widths and finding the resident notice
+in the inbox. Applied migration 030 to the local database. For phone
+testing, restored private HTTPS access over Tailscale and rebuilt the
+frontend so it served the updated Push service worker.
+
+## 2026-11-29 · Operator statistics
+
+**Model:** GPT-6 (Codex).
+
+The owner approved an operator-only **Statistici** page. It shows confirmed
+laundry minutes by room and local hour, a resident ranking split by washer
+and dryer use, and average elapsed resolution time for all maintenance
+reports resolved during the selected period. The default period includes
+today and the preceding six calendar days in Europe/Bucharest. Usage
+starts at confirmation and ends at the earlier of the recorded use end,
+an interruption or the time of calculation. PostgreSQL aggregates the
+existing data under C-004. Q-016 records the calculation rules.
+
+The new tests initially received HTTP 404 for the missing route. All 70
+backend and PostgreSQL tests passed after implementation. The frontend
+build, ledger check and Chromium checks at phone and desktop widths
+passed. The integration run used isolated PostgreSQL while Docker Desktop
+was stopped. At the owner's request, brought the local Compose stack back
+up with the existing database and committed the statistics as `30235fa`
+on `feat/admin-statistics`, based on `feat/laundry-daily-limits`.
+
 ## 2026-11-29 · Show the resident's usage quota in the calendar
 
 **Model:** GPT-6 (Codex).

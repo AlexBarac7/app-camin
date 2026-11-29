@@ -9,6 +9,9 @@ import { transaction } from '../../db.js';
 import { correctStrike, maxStrikeWindowDays, maxSuspensionHours } from '../laundry/reservation-attendance.js';
 import { residenceZone, validDay } from '../laundry/reservation-rules.js';
 import { readStatistics } from './statistics.js';
+import { readLaundrySchedule, saveLaundryException, saveLaundrySchedule } from './laundry-schedule.js';
+import { validHours } from '../laundry/schedule.js';
+import { notifyLaundryPolicy } from '../notifications/laundry-notifications.js';
 
 const pageSize = 25;
 const columnTypes = { 20: 'bigint', 23: 'integer', 25: 'text', 1184: 'timestamptz' };
@@ -141,11 +144,50 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
     if (![washerMinutes, dryerMinutes].every(minutes => Number.isInteger(minutes) && minutes > 0 && minutes <= 2147483647)) {
       return res.status(400).json({ message: 'Introdu un număr întreg pozitiv de minute pentru fiecare cotă.' });
     }
-    await database.query(`
-      UPDATE laundry_attendance_policy SET washer_quota_minutes = $1, dryer_quota_minutes = $2`,
-    [washerMinutes, dryerMinutes]);
+    await transaction(database, async client => {
+      const { rows: [before] } = await client.query(`
+        SELECT washer_quota_minutes, dryer_quota_minutes FROM laundry_attendance_policy FOR UPDATE`);
+      const changes = [];
+      if (before.washer_quota_minutes !== washerMinutes) changes.push(`spălare: ${washerMinutes} min`);
+      if (before.dryer_quota_minutes !== dryerMinutes) changes.push(`uscare: ${dryerMinutes} min`);
+      if (!changes.length) return;
+      await client.query(`
+        UPDATE laundry_attendance_policy SET washer_quota_minutes = $1, dryer_quota_minutes = $2`,
+      [washerMinutes, dryerMinutes]);
+      await notifyLaundryPolicy(client, `Administratorul a modificat cota pe 7 zile (${changes.join(', ')}).`,
+        req.app.locals.testAccounts);
+    });
     res.sendStatus(204);
   });
+
+  router.get('/laundry-schedule', operator, async (_req, res) => {
+    res.json(await readLaundrySchedule(database));
+  });
+
+  router.put('/laundry-schedule', operator, write, json({ limit: '2kb' }), async (req, res) => {
+    const { weekly, washerMinutes, dryerMinutes } = req.body ?? {};
+    if (!Array.isArray(weekly) || weekly.length !== 7 || !weekly.every(validHours) ||
+        ![washerMinutes, dryerMinutes].every(minutes => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440)) {
+      return res.status(400).json({ message: 'Verifică programul și duratele maxime.' });
+    }
+    const conflict = await saveLaundrySchedule(database, { weekly, washerMinutes, dryerMinutes },
+      req.app.locals.testAccounts);
+    if (conflict) return res.status(409).json({ message: conflict });
+    res.sendStatus(204);
+  });
+
+  const saveException = async (req, res) => {
+    const { day } = req.params;
+    const hours = req.method === 'DELETE' ? undefined : req.body?.closed === true ? null : req.body;
+    if (!validDay(day) || (req.method === 'PUT' && !validHours(hours))) {
+      return res.status(400).json({ message: 'Verifică data și intervalul excepției.' });
+    }
+    const conflict = await saveLaundryException(database, day, hours, req.app.locals.testAccounts);
+    if (conflict) return res.status(409).json({ message: conflict });
+    res.sendStatus(204);
+  };
+  router.put('/laundry-schedule/exceptions/:day', operator, write, json({ limit: '1kb' }), saveException);
+  router.delete('/laundry-schedule/exceptions/:day', operator, write, saveException);
 
   router.put('/reservation-attendance-policy', operator, write, json({ limit: '1kb' }), async (req, res) => {
     const { strikeWindowDays, suspensionHours } = req.body ?? {};

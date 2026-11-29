@@ -1,6 +1,7 @@
 import { transaction } from '../../db.js';
 import { notifyQueueTurn, notifyReservation, notifyStrike } from '../notifications/laundry-notifications.js';
-import { fitQueueOffer, queueDay, queueOpenings } from './live-queue-rules.js';
+import { fitQueueOffer, queueOpenings } from './live-queue-rules.js';
+import { currentSchedule, fitsSchedule } from './schedule.js';
 import { handoverTime } from './reservation-rules.js';
 import { reservationLimitConflict } from './reservation-limits.js';
 import {
@@ -95,7 +96,8 @@ async function releaseSuspendedHolds(client, machineId, now) {
 
 export async function advanceQueue(client, machine, now) {
   await releaseSuspendedHolds(client, machine.id, now);
-  const { day, open, closes } = queueDay(now);
+  const { day, open, closes, maximumCycleMinutes } = await currentSchedule(client, machine.type, now);
+  const closedForDay = closes === null || +now >= closes;
   await client.query(`
     WITH expired AS (
       UPDATE laundry_queue_offers SET status = 'expired'
@@ -103,9 +105,9 @@ export async function advanceQueue(client, machine, now) {
       RETURNING entry_id
     )
     UPDATE laundry_queue_entries SET ended_at = $2,
-      end_reason = CASE WHEN day < $3 OR NOT $4 THEN 'Închis' ELSE 'Ofertă expirată' END
+      end_reason = CASE WHEN day < $3 OR $4 THEN 'Închis' ELSE 'Ofertă expirată' END
     WHERE machine_id = $1 AND ended_at IS NULL
-      AND (day < $3 OR NOT $4 OR id IN (SELECT entry_id FROM expired))`, [machine.id, now, day, open]);
+      AND (day < $3 OR $4 OR id IN (SELECT entry_id FROM expired))`, [machine.id, now, day, closedForDay]);
   if (!open || machine.technical_status !== 'working') return;
   const { rows: waiting } = await client.query(`
     SELECT id, user_id, duration_minutes FROM laundry_queue_entries entry
@@ -141,7 +143,7 @@ export async function advanceQueue(client, machine, now) {
 
   for (const entry of waiting) {
     const offer = queueOpenings(blocks, releases, +now, closes)
-      .map(gap => fitQueueOffer(gap, entry.duration_minutes, machine.type, +now, closes))
+      .map(gap => fitQueueOffer(gap, entry.duration_minutes, maximumCycleMinutes, +now, closes))
       .find(Boolean);
     if (!offer) continue;
     const notificationId = await notifyQueueTurn(client, machine, entry.user_id, offer.immediate, now);
@@ -195,8 +197,9 @@ export async function answerQueueOffer(client, machine, offerId, userId, action,
   if (offer.expires_at <= acceptedAt) return [409];
   const startsAt = offer.immediate ? acceptedAt : offer.starts_at;
   const useEndsAt = new Date(+startsAt + offer.duration_minutes * 60_000);
-  const endsAt = +useEndsAt === queueDay(acceptedAt).closes ? useEndsAt : new Date(+useEndsAt + handoverTime);
-  if (endsAt > offer.ends_at) return [409];
+  const schedule = await currentSchedule(client, machine.type, acceptedAt);
+  const endsAt = +useEndsAt === schedule.closes ? useEndsAt : new Date(+useEndsAt + handoverTime);
+  if (endsAt > offer.ends_at || !fitsSchedule(schedule, startsAt, useEndsAt, endsAt)) return [409];
   const conflict = await reservationLimitConflict(client, userId, machine, startsAt, useEndsAt, endsAt);
   if (conflict) return conflict;
   const { rows: [reservation] } = await client.query(`

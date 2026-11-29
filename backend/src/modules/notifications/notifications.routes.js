@@ -4,6 +4,7 @@ import { activeSuspension, residentStrikeProgress, suspendedBooking } from '../l
 import { reservationLimitConflict } from '../laundry/reservation-limits.js';
 import { announcementRoutes, validNoticeId } from './announcements.routes.js';
 import { pushEndpoint, subscriptionKeys } from './push.js';
+import { effectiveDay, fitsSchedule, scheduleFor } from '../laundry/schedule.js';
 
 async function answerOffer(database, offerId, userId, action) {
   const client = await database.connect();
@@ -44,6 +45,8 @@ async function saveAnswer(client, offerId, userId, action) {
   const { rows: [{ now: acceptedAt }] } = await client.query('SELECT clock_timestamp() AS now');
   if (offer.expires_at <= acceptedAt || offer.use_ends_at <= acceptedAt) return [409];
   const startsAt = new Date(Math.max(+offer.starts_at, +acceptedAt));
+  const schedule = await scheduleFor(client, machine.type, effectiveDay(startsAt), acceptedAt);
+  if (!fitsSchedule(schedule, startsAt, offer.use_ends_at, offer.ends_at)) return [409];
   const conflict = await reservationLimitConflict(client, userId, machine, startsAt, offer.use_ends_at, offer.ends_at,
     offer.original_reservation_id);
   if (conflict) return conflict;
@@ -175,8 +178,9 @@ export function notificationRoutes(database, origins = localOrigins, publicKey =
   router.delete('/push-subscription', json({ limit: '4kb' }), async (req, res) => {
     const { endpoint } = req.body ?? {};
     if (!pushEndpoint(endpoint)) return res.sendStatus(400);
-    await database.query('DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2',
+    const { rowCount } = await database.query('DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2',
       [res.locals.account.id, endpoint]);
+    res.set('X-Push-Subscription-Removed', String(rowCount > 0));
     res.sendStatus(204);
   });
   router.use((error, _req, res, next) => {

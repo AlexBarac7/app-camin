@@ -53,11 +53,13 @@ function calendarBlocks(calendar, now) {
   for (const reservation of intervals) {
     const start = +new Date(reservation.startsAt);
     const end = +new Date(reservation.endsAt);
-    if (start > cursor) blocks.push({ start: cursor, end: Math.min(start, closes) });
+    if (calendar.open && start > cursor && cursor < closes) {
+      blocks.push({ start: cursor, end: Math.min(start, closes) });
+    }
     blocks.push({ start, end, reservation });
     cursor = Math.max(cursor, end);
   }
-  if (cursor < closes) blocks.push({ start: cursor, end: closes });
+  if (calendar.open && cursor < closes) blocks.push({ start: cursor, end: closes });
   const earliest = Math.ceil(now / step) * step;
   return blocks.map(block => block.reservation ? block : { ...block, start: Math.max(block.start, earliest) })
     .filter(block => block.reservation || block.start < block.end);
@@ -205,7 +207,8 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
         const response = await request(endpoint + '/calendar?day=' + candidate);
         const next = await response.json();
         const now = Date.parse(next.now);
-        if (next.open && next.bookable && bookingOptions(next, calendarBlocks(next, now), now, maxUse).size) {
+        if (next.open && next.bookable &&
+          bookingOptions(next, calendarBlocks(next, now), now, next.maximumCycleMinutes * minute).size) {
           onNextDay(candidate);
           return;
         }
@@ -227,8 +230,8 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
     const timer = setTimeout(() => setRevision(value => value + 1), Math.max(0, delay));
     return () => clearTimeout(timer);
   }, [data, nextHoldExpiration]);
-  const blocks = calendar?.open ? calendarBlocks(calendar, currentTime) : [];
-  const maxUse = (machine.type === 'dryer' ? 240 : 180) * minute;
+  const blocks = calendar ? calendarBlocks(calendar, currentTime) : [];
+  const maxUse = (calendar?.maximumCycleMinutes ?? 0) * minute;
   const suspension = Date.parse(calendar?.suspension?.until) > currentTime ? calendar.suspension : null;
   const options = calendar?.open && calendar.bookable && !suspension
     ? bookingOptions(calendar, blocks, currentTime, maxUse)

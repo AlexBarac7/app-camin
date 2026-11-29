@@ -4,6 +4,7 @@ import multer from 'multer';
 import { transaction } from '../../db.js';
 import { operatorAccountsSql, roleQueryValues } from '../auth/account-roles.js';
 import { photoByteLimit, resizeReportPhoto } from '../laundry/report-photos.js';
+import { notificationDeliveryJobs } from './notification-delivery.js';
 
 export const announcementTitle = 'Notificare de la Administrator';
 const photoLimit = 4;
@@ -39,15 +40,13 @@ async function publish(database, { userId, requestId, message, photoKeys, testAc
         SELECT $1::bigint, photo_key FROM unnest($2::text[]) AS photo_key`, [id, photoKeys]);
 
       await client.query(`
-        WITH notices AS (
+        WITH eligible AS (
           INSERT INTO laundry_notifications (announcement_id, user_id, kind, message, created_at)
           SELECT $5::bigint, id, 'announcement', $6::text, $7::timestamptz FROM users
           WHERE id <> $4 AND (email NOT IN ($2, $3) OR $1::boolean) AND NOT ${operatorAccountsSql}
-          RETURNING id, user_id
-        )
-        INSERT INTO push_deliveries (notification_id, subscription_id)
-        SELECT notices.id, subscription.id FROM notices
-        JOIN push_subscriptions subscription USING (user_id)`,
+          RETURNING id, user_id, created_at
+        ), ${notificationDeliveryJobs}
+        SELECT id FROM eligible`,
       [...roleQueryValues(testAccounts), userId, id, announcementTitle, createdAt]);
     }
     return announcement;

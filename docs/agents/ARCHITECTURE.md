@@ -31,6 +31,18 @@ Admin and Administrator also access [C-004](CONTRACTS.md#c-004--operator-statist
 from the Statistics page. One PostgreSQL statement builds the laundry and
 maintenance aggregates from Reservation and report records.
 
+Migration 030 stores the weekly laundry schedule, cycle limits and dated
+exceptions. The calendar, Live-queue and restoration use the same effective
+window. A schedule edit shares equipment locks with booking and offer writes.
+Changes to weekly hours, dated exceptions and quotas commit resident notices
+and pending Web Push deliveries with the policy change.
+
+Migration 031 extends the original end-reminder queue to push-eligible laundry
+and announcement notices. Each notice selects Web Push or one email job using
+the recipient's subscriptions at creation. Workers share the timing and
+activity rules for offers and Reservation reminders. Access request email
+continues through its dedicated queue.
+
 Migration 013 adds access requests and their in-app notices. Request creation
 and approval serialize per normalized email with account activation. The applicant
 receives the activation URL by email, and PostgreSQL keeps its token hash.

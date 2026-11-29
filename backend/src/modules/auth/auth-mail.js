@@ -32,6 +32,20 @@ const accessRequest = {
   action: 'Vezi cererile de acces',
 };
 
+const laundryNoticeHeadings = {
+  announcement: 'Notificare de la Administrator',
+  inspection: 'Echipament în verificare',
+  'laundry-policy': 'Reguli de utilizare',
+  'queue-turn': 'Ai o ofertă în Live-queue',
+  'report-new': 'Sesizare nouă de întreținere',
+  'report-resolved': 'Sesizare rezolvată',
+  'reservation-end-reminder': 'Se apropie finalul rezervării',
+  'reservation-reminder': 'Rezervarea ta începe în curând',
+  'reservation-start': 'Rezervarea ta a început',
+  restored: 'Echipament repus în funcțiune',
+  shutdown: 'Echipament defect',
+};
+
 export function createAuthMailer({ from, ...smtp }) {
   const transport = nodemailer.createTransport({
     ...smtp, dnsTimeout: 5000, connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000,
@@ -65,10 +79,10 @@ export function createAuthMailer({ from, ...smtp }) {
     sendPasswordReset: (to, link) => send(to, passwordReset, link),
     sendAccessRejection: to => send(to, accessRejection),
     sendAccessRequest: (to, link) => send(to, accessRequest, link),
-    sendEndReminder: (to, message) => send(to, {
-      subject: 'Utilizarea la spălătorie se încheie în curând · ' + appName,
-      heading: 'Se apropie finalul rezervării',
-      intro: message,
-    }),
+    sendLaundryNotice: (to, message, kind, link) => {
+      const heading = laundryNoticeHeadings[kind] ?? 'Notificare';
+      return send(to, { subject: heading + ' · ' + appName, heading, intro: message,
+        action: 'Deschide notificarea' }, link);
+    },
   };
 }

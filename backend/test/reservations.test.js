@@ -7,7 +7,14 @@ const at = time => '2026-11-23T' + time + ':00+02:00';
 
 test('reservation rules use the residence schedule and five-minute grid', async () => {
   const { reservationWindow } = await import('../src/modules/laundry/reservation-rules.js');
-  const check = (start, end, type = 'washer') => reservationWindow(start, end, type, new Date(now));
+  const check = (start, end, type = 'washer') => {
+    const day = start.slice(0, 10);
+    const schedule = new Date(day).getUTCDay() === 6 ? null : {
+      opens: Date.parse(day + 'T08:00:00+02:00'), closes: Date.parse(day + 'T20:00:00+02:00'),
+      maximumCycleMinutes: type === 'washer' ? 180 : 240,
+    };
+    return reservationWindow(start, end, schedule, new Date(now));
+  };
   assert.equal(check(at('10:00'), at('11:00')), null);
   assert.equal(check(at('10:06'), at('11:00')), null);
   assert.equal(check(at('10:05'), at('10:15')), null);

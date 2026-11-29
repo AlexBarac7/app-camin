@@ -1,4 +1,5 @@
 import { sendNotification } from 'web-push';
+import { notificationDeliveryJoins, notificationDeliveryTiming } from './notification-delivery.js';
 
 const reservationDay = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Bucharest', dateStyle: 'short',
@@ -32,12 +33,14 @@ export async function deliverPush(delivery, send) {
       '&zi=' + reservationDay.format(delivery.reservation_start) + '#rezervare-' + delivery.reservation_id,
   } : {};
   const title = delivery.kind === 'announcement' ? delivery.message
+    : delivery.kind === 'laundry-policy' ? 'Reguli de utilizare'
     : delivery.kind === 'access-request' ? 'Cerere de acces nouă' : null;
   try {
     await send({
       endpoint: delivery.endpoint,
       keys: { p256dh: delivery.p256dh, auth: delivery.auth },
     }, JSON.stringify({ id: delivery.notification_id, unreadCount: delivery.unread_count, ...reservation,
+      ...(delivery.kind === 'laundry-policy' && { policyMessage: delivery.message }),
       ...(title && { title }) }), {
       TTL: offerTtl ?? 3600, urgency: offerTtl === null ? 'normal' : 'high', timeout: 4000,
     });
@@ -65,26 +68,10 @@ export async function dispatchPushDeliveries(database, send) {
       (SELECT count(*)::integer FROM laundry_notifications notice
        WHERE notice.user_id = subscription.user_id AND notice.read_at IS NULL) AS unread_count,
       notice.reservation_id, notice.kind, notice.message, notice.machine_id, machine.room, reservation.starts_at AS reservation_start,
-      COALESCE(offer.expires_at, queue.expires_at, CASE notice.kind
-        WHEN 'reservation-reminder' THEN reservation.starts_at
-        WHEN 'reservation-start' THEN LEAST(reservation.starts_at + interval '10 minutes', reservation.use_ends_at)
-        WHEN 'reservation-end-reminder' THEN reservation.use_ends_at
-      END) AS expires_at,
-      COALESCE(offer.status, queue.status,
-        CASE WHEN reservation.id IS NOT NULL AND reservation.cancelled_at IS NULL AND (
-          (notice.kind = 'reservation-end-reminder' AND reservation.finished_at IS NULL
-            AND (machine.technical_status = 'working' OR
-                 (machine.technical_status = 'inspection' AND machine.inspection_reservation_id = reservation.id)))
-          OR (notice.kind <> 'reservation-end-reminder'
-            AND reservation.confirmed_at IS NULL AND reservation.attendance_excused_at IS NULL)
-        ) THEN 'pending' END
-      ) AS offer_status, statement_timestamp() AS now
+      ${notificationDeliveryTiming}
     FROM leased JOIN push_subscriptions subscription ON subscription.id = leased.subscription_id
-    LEFT JOIN laundry_restoration_offers offer ON offer.notification_id = leased.notification_id
-    LEFT JOIN laundry_queue_offers queue ON queue.notification_id = leased.notification_id
     JOIN laundry_notifications notice ON notice.id = leased.notification_id
-    LEFT JOIN laundry_reservations reservation ON reservation.id = notice.reservation_id
-    LEFT JOIN laundry_machines machine ON machine.id = notice.machine_id`);
+    ${notificationDeliveryJoins}`);
 
   await Promise.all(rows.map(async delivery => {
     const result = await deliverPush(delivery, send);

@@ -1,25 +1,9 @@
-import { closingExtensionMinutes, handoverTime, maximumCycleMinutes, residenceZone } from './reservation-rules.js';
+import { closingExtensionMinutes, handoverTime } from './reservation-rules.js';
 
 const minute = 60_000;
 const offerTime = 5 * minute;
-const localClock = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: residenceZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
-});
-
-export function queueDay(now) {
-  const [day, time] = localClock.format(now).replace(',', '.').split(' ');
-  const midnight = +new Date(day);
-  const offset = +new Date(day + 'T' + time + 'Z') - +now;
-  const weekday = ![0, 6].includes(new Date(midnight).getUTCDay());
-  const opens = midnight - offset + 8 * 60 * minute;
-  const closes = midnight - offset + 20 * 60 * minute;
-  return { day, opens, closes, open: weekday && opens <= now && now < closes };
-}
-
-export function fitQueueOffer({ start, end }, minutes, type, now, closes) {
+export function fitQueueOffer({ start, end }, minutes, maximum, now, closes) {
   const duration = minutes * minute;
-  const maximum = maximumCycleMinutes(type);
   if (minutes <= maximum) {
     const limit = Math.min(end, closes - 1);
     const latestStart = limit - duration - handoverTime;

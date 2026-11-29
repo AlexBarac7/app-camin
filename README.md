@@ -380,6 +380,9 @@ export VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
 **Notificări** groups messages by day and shows the available equipment,
 interval, and offer status in each card. Select **OK** to mark a notice as read.
 Open **Setări pentru alertele pe dispozitiv** in the inbox to enable alerts.
+After the first opt-in, signing out pauses alerts on that device. Signing
+back in to the same account on that device restores them. The disable
+button saves the opt-out.
 For a phone test, use a private test origin accessible over HTTPS and set the backend's `APP_ORIGIN`
 to that exact origin. In the same shell, set
 `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` to the test origin's hostname before
@@ -542,6 +545,16 @@ For an email check, use [Mailpit](#test-invitation-email-locally) with a test
 account that has no registered push devices and check for one matching email
 and one in-app notice.
 
+## Fallback pe e-mail pentru alertele Web Push
+
+Aplică migrarea 031 și configurează SMTP și `APP_ORIGIN`. Când se creează o
+notificare care poate declanșa Web Push, conturile fără abonamente primesc
+e-mail cu textul și un link către notificarea din aplicație. Se aplică
+reminderelor și alertei de începere a rezervării, ofertelor din Live-queue,
+notificărilor despre echipamente și sesizări, anunțurilor și schimbărilor de
+program sau de cotă. Ofertele și reminderele care expiră înainte de trimitere
+nu mai pleacă. Pozele se deschid din aplicație.
+
 ## Statistici
 
 Admin și Administrator deschid **Contul meu → Statistici**. Pagina afișează
@@ -549,8 +562,18 @@ utilizarea confirmată pe ore, clasamentul rezidenților și timpul mediu de
 rezolvare a sesizărilor. Perioada implicită include ziua curentă și cele șase
 zile anterioare, în fusul `Europe/Bucharest`.
 
+## Programul spălătoriei
+
+Admin și Administrator pot deschide **Contul meu → Istoricul rezervărilor →
+Reguli de utilizare** pentru a edita programul săptămânal comun, duratele maxime
+și excepțiile pentru o dată. Calendarul și Live-queue folosesc programul efectiv.
+O modificare care afectează o rezervare sau o ofertă protejată afișează
+intervalul în conflict. Schimbarea orelor din programul săptămânal, o excepție
+care schimbă programul sau o modificare de cotă trimite o notificare în
+aplicație și Web Push dispozitivelor abonate.
+Aplică migrarea 030 înainte de a porni backendul actualizat.
+
 ## Roadmap
-- Define configurable resource rules, including quiet hours and approved exceptions.
 - Prepare production configuration and a release procedure for Railway,
   including the production object store for photos.
   Verify the live app and demonstrate at least 10 resident accounts and 20

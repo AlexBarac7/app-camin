@@ -1,6 +1,15 @@
 import { operatorAccountsSql, roleQueryValues } from '../auth/account-roles.js';
+import { effectiveDay, fitsSchedule, scheduleFor } from '../laundry/schedule.js';
+import { notificationDeliveryJobs } from './notification-delivery.js';
 
 const minute = 60_000;
+
+export async function notifyLaundryPolicy(client, message, testAccounts) {
+  const { rows } = await client.query(`
+    SELECT id, statement_timestamp() AS now FROM users
+    WHERE (email NOT IN ($2, $3) OR $1::boolean) AND NOT ${operatorAccountsSql}`, roleQueryValues(testAccounts));
+  if (rows.length) await notify(client, null, rows.map(row => row.id), 'laundry-policy', message, rows[0].now);
+}
 
 async function notify(client, machine, userIds, kind, message, now, reportId = null, push = true, reservationId = null, strikeProgressMessage = null) {
   if (!userIds.length) return;
@@ -12,19 +21,10 @@ async function notify(client, machine, userIds, kind, message, now, reportId = n
       WHERE $2::text NOT IN ('reservation-reminder', 'reservation-start', 'reservation-end-reminder') OR EXISTS (
         SELECT 1 FROM laundry_reservations WHERE id = $8 AND cancelled_at IS NULL
       )
-      RETURNING id, user_id
-    ), deliveries AS (
-      INSERT INTO push_deliveries (notification_id, subscription_id)
-      SELECT notices.id, subscription.id FROM notices
-      JOIN push_subscriptions subscription USING (user_id)
-      WHERE $7::boolean
-    ), emails AS (
-      INSERT INTO laundry_end_reminder_emails (notification_id, next_attempt_at)
-      SELECT notices.id, $4 FROM notices
-      WHERE $2::text = 'reservation-end-reminder' AND NOT EXISTS (
-        SELECT 1 FROM push_subscriptions subscription WHERE subscription.user_id = notices.user_id
-      )
-    )
+      RETURNING id, user_id, created_at
+    ), eligible AS (
+      SELECT * FROM notices WHERE $7::boolean
+    ), ${notificationDeliveryJobs}
     SELECT id FROM notices`, [machine?.id ?? null, kind, message, now, userIds, reportId, push, reservationId, strikeProgressMessage]);
   return rows[0]?.id;
 }
@@ -133,7 +133,10 @@ export async function notifyRestoration(client, machine, now) {
     ORDER BY r.starts_at, r.id`, [machine.id, now]);
 
   for (const reservation of rows) {
-    const eligible = !reservation.suspended && restorationEligibility(reservation, now) === 'offer';
+    const start = new Date(Math.max(+reservation.starts_at, +now));
+    const eligible = !reservation.suspended && restorationEligibility(reservation, now) === 'offer' &&
+      fitsSchedule(await scheduleFor(client, machine.type, effectiveDay(start), now),
+        start, reservation.use_ends_at, reservation.ends_at);
     const message = equipment(machine) + ' funcționează din nou. ' + (eligible
       ? 'Îți păstrăm intervalul timp de cinci minute. Dacă vrei să-l folosești, apasă „Continuă rezervarea”.'
       : reservation.suspended ? 'Rezervările tale sunt suspendate temporar.' : 'Alege un alt interval din calendar.');

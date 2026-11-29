@@ -5,7 +5,7 @@ import { loadConfig } from './config.js';
 import { createDatabase } from './db.js';
 import { createApp } from './app.js';
 import { startPushDelivery } from './modules/notifications/push.js';
-import { startEndReminderEmails } from './modules/notifications/end-reminder-email.js';
+import { startNotificationEmails } from './modules/notifications/notification-email.js';
 import { startAccessRequestEmails } from './modules/notifications/access-request-email.js';
 import { createReportPhotoStore } from './modules/laundry/report-photos.js';
 import { localTestAccounts } from './modules/auth/account-roles.js';
@@ -37,7 +37,10 @@ try {
     console.log(`Backend listening on port ${config.port}.`);
   });
   const stopPushDelivery = startPushDelivery(database, config.push);
-  const stopEndReminderEmails = startEndReminderEmails(database, authMail?.sendEndReminder);
+  const stopNotificationEmails = startNotificationEmails(database, authMail && ((to, message, delivery) => {
+    const link = new URL('/notificari#notificare-' + delivery.notification_id, appOrigin ?? 'http://localhost:5173');
+    return authMail.sendLaundryNotice(to, message, delivery.kind, link.href);
+  }));
   const accessRequestsLink = new URL('/admin/cereri-acces', appOrigin ?? 'http://localhost:5173').href;
   const stopAccessRequestEmails = startAccessRequestEmails(database, testAccounts,
     authMail && (to => authMail.sendAccessRequest(to, accessRequestsLink)));
@@ -58,7 +61,7 @@ try {
       const deadline = setTimeout(() => process.exit(1), 5000);
       deadline.unref();
       await Promise.all([
-        stopPushDelivery(), stopEndReminderEmails(), stopAccessRequestEmails(), stopQueue(),
+        stopPushDelivery(), stopNotificationEmails(), stopAccessRequestEmails(), stopQueue(),
         ...listeners.map(listener => new Promise(resolve => listener.close(resolve))),
       ]);
       await database.close();

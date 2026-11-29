@@ -1,4 +1,5 @@
 import LaundryStatus from './LaundryStatus.jsx';
+import AdminLaundrySchedule, { scheduleEndpoint } from './AdminLaundrySchedule.jsx';
 import { useEffect, useState } from 'react';
 
 const dateTime = new Intl.DateTimeFormat('ro-RO', {
@@ -228,6 +229,7 @@ function AdminReservations({ path, authorized }) {
   const policy = useData(authorized.allowed && !reservationId ? '/api/admin/reservation-attendance-policy' : null);
   const dailyLimit = useData(authorized.allowed && !reservationId ? dailyLimitEndpoint : null);
   const usageQuotas = useData(authorized.allowed && !reservationId ? usageQuotaEndpoint : null);
+  const schedule = useData(authorized.allowed && !reservationId ? scheduleEndpoint : null);
   const [feedback, setFeedback] = useState(null);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -252,6 +254,7 @@ function AdminReservations({ path, authorized }) {
       setFeedback({ message });
       if (url === dailyLimitEndpoint) dailyLimit.reload();
       else if (url === usageQuotaEndpoint) usageQuotas.reload();
+      else if (url.startsWith(scheduleEndpoint)) schedule.reload();
       else if (method === 'PUT') policy.reload();
       else result.reload();
     } catch (error) {
@@ -298,6 +301,10 @@ function AdminReservations({ path, authorized }) {
       <>
         {feedback && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
         {reservationId ? <a className="w-fit underline" href="/admin/rezervari">Toate rezervările</a> : <>
+          {schedule.data && <AdminLaundrySchedule policy={schedule.data} onSave={saveAttendance} saving={saving} />}
+          {schedule.error && <button type="button" className={control + ' w-fit'} onClick={schedule.reload}>
+            Reîncarcă programul
+          </button>}
           {policy.data && <fieldset disabled={saving} className="grid gap-2">
             <legend className="font-semibold">Regulă de neprezentare</legend>
             <AttendancePolicy policy={policy.data} onSave={saveAttendance} />
@@ -425,7 +432,6 @@ function HourlyUsage({ rows, room, onRoomChange }) {
       {maxMinutes ? (
         <ul aria-label="Minute de utilizare confirmată pe ore" className="grid gap-2 text-sm">
           {minutesByHour.map((minutes, hour) => (
-            (minutes > 0 || (hour >= 8 && hour < 20)) && (
               <li key={hour} className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-2 tabular-nums">
                 <span>{String(hour).padStart(2, '0')}:00</span>
                 <span aria-hidden="true" className="h-3 overflow-hidden rounded bg-slate-100">
@@ -433,7 +439,6 @@ function HourlyUsage({ rows, room, onRoomChange }) {
                 </span>
                 <span className="min-w-16 text-right">{formatMinutes(minutes)} min</span>
               </li>
-            )
           ))}
         </ul>
       ) : <p role="status">Nu există utilizare confirmată pentru selecția curentă.</p>}

@@ -24,7 +24,7 @@
   before contacting SMTP so another worker cannot send it. Requeue an
   explicit temporary rejection only if the reminder will still be useful.
   An unknown SMTP result leaves the claim closed to avoid duplicate email.
-- **Example:** backend/src/modules/notifications/end-reminder-email.js.
+- **Example:** backend/src/modules/notifications/notification-email.js.
 
 ## PATTERN-020 · Evaluate rolling usage quotas at interval boundaries
 - **Status:** candidate
@@ -34,3 +34,11 @@
   these points the sum cannot reach a higher value than at an endpoint.
 - **Example:** backend/src/modules/laundry/reservation-limits.js;
   backend/test-integration/reservations.integration.js.
+
+## PATTERN-022 · Select notification channels from one subscription snapshot
+- **Status:** candidate
+- **How:** Create notices, per-subscription push jobs and fallback email jobs
+  in one SQL statement. Use the same subscriptions to decide both branches.
+  Store one email job per notice and keep the channel choice fixed when
+  subscriptions change after the notice is created.
+- **Example:** backend/src/modules/notifications/notification-delivery.js.

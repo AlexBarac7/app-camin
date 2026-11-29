@@ -32,6 +32,15 @@ test('push payload includes the current unread total, including zero', async () 
   }
 });
 
+test('policy push includes the saved change for the resident', async () => {
+  const delivery = { kind: 'laundry-policy', message: 'Program de sâmbătă: 10:00–14:00.',
+    notification_id: '5', endpoint: 'https://web.push.apple.com/abc', unread_count: 1 };
+  const payloads = [];
+  assert.equal(await deliverPush(delivery, async (_subscription, payload) => payloads.push(JSON.parse(payload))), 'done');
+  assert.deepEqual(payloads, [{ id: '5', unreadCount: 1, title: 'Reguli de utilizare',
+    policyMessage: delivery.message }]);
+});
+
 test('push delivery skips expired offers, bounds TTL and classifies provider failures', async () => {
   const now = new Date('2026-11-25T12:00:00Z');
   const delivery = {
