@@ -9,12 +9,15 @@ const topics = [
   { id: 'sesizari', title: 'Sesizări de întreținere', icon: 'reports' },
   { id: 'notificari', title: 'Notificări', icon: 'bell' },
   { id: 'reguli-de-utilizare', title: 'Programul spălătoriei și regulile de rezervare', icon: 'settings', operatorOnly: true },
+  { id: 'reguli-de-rezervare-configurabile', title: 'Configurarea prezenței, predării și Live-queue',
+    icon: 'settings', administratorOnly: true },
   { id: 'gestionarea-strike-urilor', title: 'Gestionarea strike-urilor', icon: 'settings', operatorOnly: true },
 ];
 const requestedTopic = window.location.hash.slice(1);
 
-export default function UsageGuide({ reportsPath, canManage }) {
-  const visibleTopics = topics.filter(topic => !topic.operatorOnly || canManage);
+export default function UsageGuide({ reportsPath, canManage, isAdministrator }) {
+  const visibleTopics = topics.filter(topic => (!topic.operatorOnly || canManage) &&
+    (!topic.administratorOnly || isAdministrator));
   const selectedTopic = visibleTopics.find(topic => topic.id === requestedTopic)?.id;
   const [open, setOpen] = useState([selectedTopic ?? visibleTopics[0].id]);
   const allOpen = visibleTopics.every(topic => open.includes(topic.id));
@@ -43,23 +46,23 @@ export default function UsageGuide({ reportsPath, canManage }) {
       <p>Pentru ca aplicația să fie cât mai utilă tuturor, există un sistem de sancționare a neprezentării la rezervare.
         Dacă știi că nu mai ajungi, anulează rezervarea din calendar înainte de ora programată, ca altcineva să poată folosi intervalul.</p>
       <p>Primești un reminder cu 10 minute înainte și o alertă la ora programată. Când începi, deschide calendarul și apasă
-        <strong> Confirmă începerea</strong> în primele 10 minute. Pentru o ofertă imediată din Live-queue, butonul <strong>Începe</strong>
+        <strong> Confirmă începerea</strong> până la ora afișată în calendar. Pentru o ofertă imediată din Live-queue, butonul <strong>Începe</strong>
         {' '}confirmă și prezența.</p>
-      <p>Dacă nu confirmi la timp, intervalul rămas se eliberează și primești un strike. Ești scutit dacă utilizarea durează sub
-        10 minute sau dacă echipamentul e în verificare și nu poți confirma până la termen.</p>
+      <p>Dacă nu confirmi la timp, intervalul rămas se eliberează și primești un strike. Ești scutit dacă utilizarea este mai scurtă
+        decât fereastra de confirmare sau dacă echipamentul e în verificare și nu poți confirma până la termen.</p>
       <p>În <a className="camin-link" href="/notificari">Notificări</a> găsești mesajul <strong>Ai primit un strike</strong> și un link
         către rezervarea anulată. Deasupra listei vezi câte strike-uri active ai și câte mai sunt până la suspendare.
         Primești un mesaj și când un administrator îți corectează un strike.</p>
       <p>În mod implicit, trei strike-uri în ultimele șapte zile suspendă accesul pentru 48 de ore. Se anulează rezervările
         viitoare programate să înceapă înainte de expirarea suspendării. Rezervările de la ora expirării sau de mai târziu rămân
         valabile. Poți termina utilizarea deja începută. Calendarul îți arată motivul și data la care poți rezerva din nou.</p>
-      <p>Conform regulii implicite, fiecare strike iese din calcul la șapte zile de la acordare. Cele trei strike-uri care au declanșat o
-        suspendare rămân în istoric, iar o nouă suspendare cere alte trei strike-uri. Dacă un strike a fost acordat pe nedrept,
+      <p>Conform regulii implicite, fiecare strike iese din calcul la șapte zile de la acordare. Strike-urile care au declanșat o
+        suspendare rămân în istoric și ies din calcul pentru suspendările următoare. Dacă un strike a fost acordat pe nedrept,
         cere administratorului să îl corecteze.</p>
     </>,
     'coada-de-asteptare': <p>Dacă aștepți să se elibereze o mașină astăzi, intră în Live-queue din calendar și alege durata ciclului.
       Când se eliberează un interval, prima persoană din coadă al cărei ciclu încape primește o ofertă.
-      O poți accepta din calendar sau din Notificări în cel mult cinci minute.</p>,
+      O poți accepta din calendar sau din Notificări până la termenul afișat în ofertă.</p>,
     sesizari: <>
       <p>Rezidenții pot raporta o defecțiune direct din fișa echipamentului.
         Pentru o problemă în cameră sau într-un spațiu comun, trimit o sesizare din {canManage
@@ -103,7 +106,7 @@ export default function UsageGuide({ reportsPath, canManage }) {
         un interval liber și să îl rezervi din calendar. Apasă <strong>OK</strong> pentru a marca mesajul ca citit.</p>
       <h3>Mesaj înainte de finalul utilizării</h3>
       <p>Cu 15 minute înainte să se termine timpul tău de utilizare, primești un mesaj ca să te pregătești să eliberezi echipamentul.
-        De exemplu, dacă ai rezervat de la 18:00 la 18:40, folosești echipamentul până la 18:30, iar ultimele 10 minute sunt pentru predare.
+        De exemplu, dacă ai rezervat de la 18:00 la 18:40 cu o pauză de predare de 10 minute, folosești echipamentul până la 18:30.
         Mesajul vine la <strong>18:15</strong>. Dacă programul zilei se încheie la 20:00 și folosești echipamentul până atunci, mesajul vine la <strong>19:45</strong>.</p>
       <p>Găsești mesajul în <strong>Notificări</strong>. Dacă ai activat alertele în browser pe un dispozitiv, îl primești și pe acel dispozitiv,
         chiar și cu aplicația închisă. Dacă nu ai alerte activate pe niciun dispozitiv, primești mesajul la adresa de e-mail a contului.
@@ -137,6 +140,17 @@ export default function UsageGuide({ reportsPath, canManage }) {
         excepției ori valorile noi ale cotelor. Eliminarea unei excepții trimite și ea un mesaj când schimbă programul acelei date.
         Dispozitivele cu alerte activate primesc și o alertă Web Push.</p>
       <p>O salvare cu aceleași valori sau o modificare doar la durata maximă ori la limita zilnică nu trimite o notificare automată.</p>
+    </>,
+    'reguli-de-rezervare-configurabile': <>
+      <p>Din <strong>Contul meu</strong>, deschide <strong>Istoricul rezervărilor</strong> și alege
+        {' '}<a className="camin-link" href="/admin/rezervari#reguli-de-rezervare">Reguli de rezervare</a>.</p>
+      <p>În <strong>Prezență și suspendare</strong> setezi între 1 și 60 de minute pentru confirmarea începerii și între 1 și 20 de
+        strike-uri pentru suspendare. Următorul strike declanșează evaluarea cu noul prag. Suspendările active își păstrează termenul.</p>
+      <p>În <strong>Predare și Live-queue</strong> setezi o pauză între 0 și 60 de minute, în pași de 5, și o valabilitate a ofertei
+        între 1 și 30 de minute. Aplicația poate scurta oferta ca să încapă ciclul în intervalul liber.</p>
+      <p>Apasă <strong>Salvează regulile de rezervare</strong>. Rezervările și ofertele deja emise își păstrează timpii.</p>
+      <p>Rezidenții primesc un singur mesaj cu valorile schimbate, în <strong>Notificări</strong> și prin Web Push
+        sau e-mail dacă nu au un dispozitiv abonat. O salvare cu aceleași valori nu trimite niciun mesaj.</p>
     </>,
     'gestionarea-strike-urilor': <>
       <p>La fiecare strike nou, Administratorul și Adminul primesc mesajul <strong>S-a acordat un strike</strong> în

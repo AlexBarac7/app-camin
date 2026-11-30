@@ -156,6 +156,41 @@ const reservationColumns = [
 
 const dailyLimitEndpoint = '/api/admin/reservation-daily-limit';
 const usageQuotaEndpoint = '/api/admin/reservation-usage-quotas';
+const timingPolicyEndpoint = '/api/admin/reservation-timing-policy';
+
+function TimingPolicy({ policy, onSave }) {
+  const groups = [
+    ['Prezență și suspendare', [
+      ['confirmationMinutes', 'Timp pentru confirmarea începerii (minute)', 1, 60, 1,
+        'Termenul se calculează de la ora de început a rezervării.'],
+      ['strikeThreshold', 'Prag pentru suspendare (strike-uri)', 1, 20, 1,
+        'Pragul se verifică atunci când se acordă următorul strike.'],
+    ]],
+    ['Predare și Live-queue', [
+      ['handoverMinutes', 'Pauză pentru predare (minute)', 0, 60, 5,
+        'Alege un multiplu de 5. Pauza ocupă timp în calendar, fără să consume din cotă.'],
+      ['queueOfferMinutes', 'Valabilitate ofertă Live-queue (minute)', 1, 30, 1,
+        'Oferta poate expira mai devreme dacă intervalul disponibil o cere.'],
+    ]],
+  ];
+  return <form className="grid gap-4" onSubmit={event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const values = Object.fromEntries([...fields].map(([name, value]) => [name, Number(value)]));
+    onSave(timingPolicyEndpoint, 'PUT', values, 'Regulile de rezervare au fost salvate.');
+  }}>
+    {groups.map(([title, fields]) => <fieldset key={title} className="grid gap-3 rounded-lg border border-slate-300 p-4 sm:grid-cols-2">
+      <legend className="px-1 font-semibold">{title}</legend>
+      {fields.map(([name, label, min, max, step, hint]) => <label key={name} className="grid content-start gap-1">
+        {label}
+        <input name={name} type="number" min={min} max={max} step={step} required className={control}
+          aria-describedby={name + '-hint'} defaultValue={policy[name]} />
+        <span id={name + '-hint'} className="text-sm text-slate-600">{hint}</span>
+      </label>)}
+    </fieldset>)}
+    <button className={control + ' w-fit'}>Salvează regulile de rezervare</button>
+  </form>;
+}
 
 function AttendancePolicy({ policy, onSave }) {
   return <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
@@ -230,10 +265,17 @@ function AdminReservations({ path, authorized }) {
   const policy = useData(authorized.allowed && !reservationId ? '/api/admin/reservation-attendance-policy' : null);
   const dailyLimit = useData(authorized.allowed && !reservationId ? dailyLimitEndpoint : null);
   const usageQuotas = useData(authorized.allowed && !reservationId ? usageQuotaEndpoint : null);
+  const timings = useData(authorized.allowed && !reservationId ? timingPolicyEndpoint : null);
   const schedule = useData(authorized.allowed && !reservationId ? scheduleEndpoint : null);
   const [feedback, setFeedback] = useState(null);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (authorized.allowed && window.location.hash === '#reguli-de-rezervare') {
+      document.getElementById('reguli-de-rezervare')?.focus();
+    }
+  }, [authorized.allowed]);
 
   async function saveAttendance(url, method, body, message) {
     if (saving) return;
@@ -252,14 +294,15 @@ function AdminReservations({ path, authorized }) {
         throw new Error(error.message ?? 'Modificarea nu a putut fi salvată.');
       }
       setEditing(null);
-      setFeedback({ message });
+      setFeedback({ message, timing: url === timingPolicyEndpoint });
       if (url === dailyLimitEndpoint) dailyLimit.reload();
       else if (url === usageQuotaEndpoint) usageQuotas.reload();
+      else if (url === timingPolicyEndpoint) timings.reload();
       else if (url.startsWith(scheduleEndpoint)) schedule.reload();
       else if (method === 'PUT') policy.reload();
       else result.reload();
     } catch (error) {
-      setFeedback({ message: error.message, error: true });
+      setFeedback({ message: error.message, error: true, timing: url === timingPolicyEndpoint });
     } finally {
       setSaving(false);
     }
@@ -300,8 +343,26 @@ function AdminReservations({ path, authorized }) {
   return (
     <DataPage title={reservationId ? 'Rezervare' : 'Rezervări'} path={path} result={result} authorized={authorized} controls={
       <>
-        {feedback && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
+        {feedback && !feedback.timing && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
         {reservationId ? <a className="w-fit underline" href="/admin/rezervari">Toate rezervările</a> : <>
+          <nav aria-label="Pe această pagină" className="flex flex-wrap gap-x-5 gap-y-2">
+            <a className="w-fit underline" href="#reguli-de-rezervare">Reguli de rezervare</a>
+            <a className="w-fit underline" href="#filtre-rezervari">Filtrează rezervările</a>
+          </nav>
+          <section id="reguli-de-rezervare" tabIndex={-1} aria-labelledby="titlu-reguli-rezervare" className="grid gap-3">
+            <h2 id="titlu-reguli-rezervare" className="text-lg font-semibold">Reguli de rezervare</h2>
+            {authorized.data?.role === 'administrator' && <a className="w-fit underline"
+              href="/ghid-de-utilizare?inapoi=%2Fadmin%2Frezervari%23reguli-de-rezervare#reguli-de-rezervare-configurabile">
+              Cum configurezi aceste reguli
+            </a>}
+            <p className="text-sm text-slate-600">Rezervările și ofertele deja emise își păstrează timpii.</p>
+            {feedback?.timing && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
+            {timings.data ? <fieldset disabled={saving}>
+              <TimingPolicy key={JSON.stringify(timings.data)} policy={timings.data} onSave={saveAttendance} />
+            </fieldset> : timings.error ? <button type="button" className={control + ' w-fit'} onClick={timings.reload}>
+              Reîncarcă regulile de rezervare
+            </button> : <p role="status">Se încarcă regulile de rezervare…</p>}
+          </section>
           {schedule.data && <AdminLaundrySchedule policy={schedule.data} onSave={saveAttendance} saving={saving} />}
           {schedule.error && <button type="button" className={control + ' w-fit'} onClick={schedule.reload}>
             Reîncarcă programul
@@ -328,7 +389,7 @@ function AdminReservations({ path, authorized }) {
           {usageQuotas.error && <button type="button" className={control + ' w-fit'} onClick={usageQuotas.reload}>
             Reîncarcă cotele de utilizare
           </button>}
-          <div className="grid items-end gap-3 sm:grid-cols-3">
+          <div id="filtre-rezervari" className="grid items-end gap-3 sm:grid-cols-3">
             <div className="grid gap-1">
               <label htmlFor="admin-equipment">Echipament</label>
               <select id="admin-equipment" className={control} name="machineId" value={filters.machineId} onChange={filter}>

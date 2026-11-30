@@ -31,7 +31,10 @@ async function saveAnswer(client, offerId, userId, action) {
     WHERE offer.id = $1 AND notice.user_id = $2 FOR UPDATE OF machine`, [offerId, userId]);
   if (!machine) return [404];
   const { rows: [offer] } = await client.query(`
-    SELECT *, clock_timestamp() AS now FROM laundry_restoration_offers WHERE id = $1`, [offerId]);
+    SELECT offer.*, original.handover_minutes, clock_timestamp() AS now
+    FROM laundry_restoration_offers offer
+    JOIN laundry_reservations original ON original.id = offer.original_reservation_id
+    WHERE offer.id = $1`, [offerId]);
   if (action === 'accept' && offer.status === 'accepted') return [200, { id: offer.new_reservation_id }];
   if (action === 'decline' && offer.status === 'declined') return [204];
   if (offer.status !== 'pending' || offer.expires_at <= offer.now ||
@@ -51,13 +54,16 @@ async function saveAnswer(client, offerId, userId, action) {
     offer.original_reservation_id);
   if (conflict) return conflict;
   const { rows: [reservation] } = await client.query(`
-    INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmed_at)
+    INSERT INTO laundry_reservations
+      (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmed_at, confirmation_minutes, handover_minutes)
     SELECT $1::integer, $2::bigint, greatest($3::timestamptz, $4::timestamptz), $5::timestamptz, $6::timestamptz,
-      $3::timestamptz > $4::timestamptz, CASE WHEN $3::timestamptz <= $4::timestamptz THEN $4::timestamptz END
+      $3::timestamptz > $4::timestamptz, CASE WHEN $3::timestamptz <= $4::timestamptz THEN $4::timestamptz END,
+      $7::integer, $8::integer
     WHERE NOT EXISTS (SELECT 1 FROM laundry_reservations
       WHERE machine_id = $1 AND cancelled_at IS NULL AND starts_at < $6 AND ends_at > greatest($3, $4))
     RETURNING id`,
-  [machine.id, userId, offer.starts_at, acceptedAt, offer.use_ends_at, offer.ends_at]);
+  [machine.id, userId, offer.starts_at, acceptedAt, offer.use_ends_at, offer.ends_at,
+    schedule.confirmationMinutes, offer.handover_minutes]);
   if (!reservation) {
     await client.query("UPDATE laundry_restoration_offers SET status = 'withdrawn' WHERE id = $1", [offerId]);
     return [409];

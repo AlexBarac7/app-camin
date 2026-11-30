@@ -5,7 +5,7 @@ import { attendanceState } from '../src/modules/laundry/reservation-attendance.j
 const start = new Date('2026-11-27T12:00:00Z');
 const at = minutes => new Date(+start + minutes * 60_000);
 const reservation = {
-  starts_at: start, use_ends_at: at(30), attendance_tracked: true,
+  starts_at: start, use_ends_at: at(30), attendance_tracked: true, confirmation_minutes: 10,
 };
 
 test('attendance opens at the scheduled start and closes exactly ten minutes later', () => {

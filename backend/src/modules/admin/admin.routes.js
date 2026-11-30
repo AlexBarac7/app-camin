@@ -15,6 +15,10 @@ import { notifyLaundryPolicy } from '../notifications/laundry-notifications.js';
 
 const pageSize = 25;
 const columnTypes = { 20: 'bigint', 23: 'integer', 25: 'text', 1184: 'timestamptz' };
+const reservationTimingPolicy = `
+  SELECT confirmation_minutes AS "confirmationMinutes", strike_threshold AS "strikeThreshold",
+         handover_minutes AS "handoverMinutes", queue_offer_minutes AS "queueOfferMinutes"
+  FROM laundry_attendance_policy`;
 
 const tables = new Map([
   ['equipment', `SELECT id, name, location, room, type, label, technical_status
@@ -117,6 +121,40 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
       SELECT strike_window_days AS "strikeWindowDays", suspension_hours AS "suspensionHours"
       FROM laundry_attendance_policy`);
     res.json(policy);
+  });
+
+  router.get('/reservation-timing-policy', operator, async (_req, res) => {
+    const { rows: [policy] } = await database.query(reservationTimingPolicy);
+    res.json(policy);
+  });
+
+  router.put('/reservation-timing-policy', operator, write, json({ limit: '1kb' }), async (req, res) => {
+    const { confirmationMinutes, strikeThreshold, handoverMinutes, queueOfferMinutes } = req.body ?? {};
+    const limits = [[confirmationMinutes, 1, 60], [strikeThreshold, 1, 20],
+      [handoverMinutes, 0, 60], [queueOfferMinutes, 1, 30]];
+    if (limits.some(([value, min, max]) => !Number.isInteger(value) || value < min || value > max) ||
+        handoverMinutes % 5 !== 0) {
+      return res.status(400).json({ message: 'Verifică intervalele permise pentru cele patru reguli.' });
+    }
+    await transaction(database, async client => {
+      const { rows: [before] } = await client.query(reservationTimingPolicy + ' FOR UPDATE');
+      const changes = [];
+      if (before.confirmationMinutes !== confirmationMinutes) changes.push(`confirmarea începerii: ${confirmationMinutes} min`);
+      if (before.strikeThreshold !== strikeThreshold) {
+        changes.push(`prag de suspendare: ${strikeThreshold} ${strikeThreshold === 1 ? 'strike' : 'strike-uri'}`);
+      }
+      if (before.handoverMinutes !== handoverMinutes) changes.push(`pauza de predare: ${handoverMinutes} min`);
+      if (before.queueOfferMinutes !== queueOfferMinutes) changes.push(`oferta Live-queue: ${queueOfferMinutes} min`);
+      if (!changes.length) return;
+
+      await client.query(`
+        UPDATE laundry_attendance_policy SET confirmation_minutes = $1, strike_threshold = $2,
+          handover_minutes = $3, queue_offer_minutes = $4`,
+      [confirmationMinutes, strikeThreshold, handoverMinutes, queueOfferMinutes]);
+      await notifyLaundryPolicy(client, `Regulile de rezervare s-au schimbat (${changes.join(', ')}). ` +
+        'Rezervările și ofertele deja emise își păstrează termenele.', req.app.locals.testAccounts);
+    });
+    res.sendStatus(204);
   });
 
   router.get('/reservation-daily-limit', operator, async (_req, res) => {

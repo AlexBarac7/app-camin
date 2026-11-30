@@ -60,10 +60,8 @@
 - **Status:** open
 - **Blocks:** Upstream synchronization, deployment, and release commands.
 - **Who answers:** Project owner
-- **Answer:** Railway is the owner-selected future deployment target. A remote and
-  upstream now exist (fetch/pull succeed), but the release process and deployment
-  configuration are not approved. The owner authorized a foundation commit and
-  GitHub branch push, with no merge into main. Deployment is not authorized.
+- **Owner input:** The GitHub remote and upstream are configured. The choice of
+  deployment platform, production configuration, and release process remain open.
 
 ## Q-005 · Which business rules and users should the product support?
 - **Status:** open

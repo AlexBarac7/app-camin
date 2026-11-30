@@ -29,6 +29,21 @@ Set `PORT=3000`, `PGHOST=127.0.0.1`, `PGPORT=5432`, `PGDATABASE`, `PGUSER`
 and `PGPASSWORD` in the backend shell, then run the two development servers
 with `npm --prefix backend run dev` and `npm --prefix frontend run dev`.
 
+### Start with saved credentials on Windows
+
+From WSL, run `python3 scripts/local-compose.py save` once while the local
+backend is configured for PostgreSQL, authenticated SMTP and Web Push.
+This imports the active settings into Windows Credential Manager. Find the
+entry `app-camin/local-compose` under **Windows Credentials → Generic
+Credentials**. It belongs to the current Windows user on this computer.
+
+Run `python3 scripts/local-compose.py status` to verify the entry and
+`python3 scripts/local-compose.py up` to start the stack from any WSL
+terminal under that Windows user. Add `--build` when the images need rebuilding.
+The script supplies the saved credentials to Docker Compose in the process
+environment. Keep ports and database identifiers in `.env`. After rotating
+a credential, configure the local backend with it and run `save` again.
+
 ## PostgreSQL migrations
 
 Use numbered files in [`backend/migrations`](../backend/migrations). The runner

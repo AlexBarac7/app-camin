@@ -2,7 +2,7 @@ import express from 'express';
 import { transaction } from '../../db.js';
 import { localOrigins, requireSession } from '../auth/auth.routes.js';
 import {
-  calendarEntry, equipmentStatus, handoverTime, occupiedBlock, reservationUsageEnds, reservationWindow,
+  calendarEntry, equipmentStatus, occupiedBlock, reservationUsageEnds, reservationWindow,
   residenceZone, validDay,
 } from './reservation-rules.js';
 import { advanceQueue } from './live-queue.js';
@@ -107,9 +107,11 @@ async function saveReservation(client, machineId, userId, startsAt, endsAt) {
   const conflict = await reservationLimitConflict(client, userId, machine, start, useEnd, end);
   if (conflict) return conflict;
   const { rows: [reservation] } = await client.query(`
-    INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked)
-    VALUES ($1, $2, $3, $4, $5, true)
-    RETURNING id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked`, [machineId, userId, start, useEnd, end]);
+    INSERT INTO laundry_reservations
+      (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmation_minutes, handover_minutes)
+    VALUES ($1, $2, $3, $4, $5, true, $6, $7)
+    RETURNING id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmation_minutes`,
+  [machineId, userId, start, useEnd, end, schedule.confirmationMinutes, schedule.handoverMinutes]);
   return [201, calendarEntry(reservation, userId)];
 }
 
@@ -130,7 +132,7 @@ async function changeReservation(database, machineId, id, userId, action) {
         (machine.technical_status !== 'working' && machine.inspection_reservation_id !== reservation.id)) {
         return [409, { message: 'Poți încheia doar o rezervare aflată în utilizare.' }];
       }
-      const endsAt = new Date(Math.min(+reservation.ends_at, +now + handoverTime));
+      const endsAt = new Date(Math.min(+reservation.ends_at, +now + reservation.handover_minutes * 60_000));
       await client.query(`
         UPDATE laundry_reservations
         SET original_ends_at = ends_at, finished_at = $2, use_ends_at = $2, ends_at = $3
@@ -179,14 +181,14 @@ export function reservationRoutes(database, origins = localOrigins) {
       SELECT machine.technical_status, statement_timestamp() AS now,
         CASE WHEN machine.type = 'washer' THEN washer_quota_minutes ELSE dryer_quota_minutes END AS quota_minutes,
         ((statement_timestamp() AT TIME ZONE $3) + interval '7 days') AT TIME ZONE $3 AS latest_start,
-        schedule.opens_at, schedule.closes_at, schedule.opens_at IS NOT NULL AS open,
+        schedule.opens_at, schedule.closes_at, schedule.opens_at IS NOT NULL AS open, policy.handover_minutes,
         CASE WHEN machine.type = 'washer' THEN schedule.washer_minutes ELSE schedule.dryer_minutes END AS maximum_cycle_minutes,
         reservation.cancellation_reason, reservation.id, reservation.user_id, reservation.starts_at,
         reservation.use_ends_at, reservation.ends_at, reservation.attendance_tracked,
-        reservation.confirmed_at, reservation.attendance_excused_at,
+        reservation.confirmed_at, reservation.attendance_excused_at, reservation.confirmation_minutes,
         holds.intervals AS holds, holds.next_expiration AS next_hold_expiration
       FROM laundry_machines machine
-      CROSS JOIN laundry_attendance_policy
+      CROSS JOIN laundry_attendance_policy policy
       CROSS JOIN laundry_schedule_for($2::date) schedule
       LEFT JOIN LATERAL (
         SELECT json_agg(json_build_object('startsAt', offer.starts_at, 'endsAt', offer.ends_at) ORDER BY offer.starts_at) AS intervals,
@@ -215,12 +217,13 @@ export function reservationRoutes(database, origins = localOrigins) {
     if (!rows.length) return res.status(404).json(notFound);
     const [{
       technical_status, quota_minutes, now, opens_at, closes_at, latest_start, open, holds,
-      next_hold_expiration, maximum_cycle_minutes,
+      next_hold_expiration, maximum_cycle_minutes, handover_minutes,
     }] = rows;
     res.json({
       suspension: await activeSuspension(database, res.locals.account.id),
       usageQuotaMinutes: quota_minutes,
       maximumCycleMinutes: maximum_cycle_minutes,
+      handoverMinutes: handover_minutes,
       now, opensAt: opens_at, closesAt: closes_at, latestStart: latest_start, open,
       bookable: technical_status === 'working',
       holds: (holds ?? []).map(hold => ({

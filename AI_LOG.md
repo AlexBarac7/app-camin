@@ -4,6 +4,29 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Make four laundry rules configurable
+
+**Model:** GPT-6 (Codex).
+
+The owner approved making the confirmation window, suspension threshold,
+equipment handover and Live-queue offer validity editable. Added the fields
+under **Istoricul rezervărilor → Reguli de rezervare** and linked the settings
+to instructions visible only in the Administrator's usage guide. Migration 032
+keeps the existing defaults and preserves the timing of issued Reservations
+and offers. A threshold change takes effect when the next strike is evaluated
+and preserves active suspensions.
+
+Each changed save creates one notice per resident listing the new values.
+Repeated or simultaneous saves of identical values produce no duplicate notice.
+Residents receive the notice in the app and through Web Push when subscribed
+or email when no subscription exists. D-045 and C-006 record the behavior.
+
+All 21 backend tests and 56 PostgreSQL 17 integration tests passed. The
+frontend build and ledger validation passed. Chromium verified the settings
+and guide access. Migration 032 was applied to the local database. The owner
+confirmed real delivery after changing a rule as Administrator, with Web Push
+on a subscribed account and email on a separate account without a subscription.
+
 ## 2026-11-30 · Shorten and refresh repository documentation
 
 **Model:** GPT-6 (Codex).

@@ -267,6 +267,7 @@
 
 ## D-032 · Cancel only reservations starting during a laundry suspension
 - **Status:** approved
+- **Policy update:** The confirmation window and strike threshold are configurable under D-045.
 - **Rule:** In the laundry pilot, send a reminder ten minutes before a Reservation
   starts and an alert at its scheduled start. The resident can confirm from the
   start until just before the ten-minute deadline, using the server clock.
@@ -304,7 +305,6 @@
   On 2026-11-28 the owner approved cancelling future Reservations only within
   the actual suspension window, finishing usage that has already started and
   leaving the cancellations in history after a correction.
-- **Confirmed:** 2026-11-28
 
 ## D-033 · Show each resident their strike count and notify them of corrections
 - **Status:** approved
@@ -467,6 +467,7 @@
 
 ## D-043 · Let operators configure the laundry schedule and notify residents of changes
 - **Status:** approved
+- **Policy update:** Ordinary handover and Live-queue offer duration are configurable under D-045.
 - **Rule:** Admin and Administrator edit one weekly schedule shared by both
   laundry rooms and the drying room. A day is closed or has one same-day
   interval in Europe/Bucharest. A dated exception replaces that day's weekly
@@ -538,3 +539,32 @@
 - **Evidence:** The owner confirmed the phone Push test and approved email
   fallback for all Web Push alert types that lacked it.
 - **Confirmed:** 2026-11-30
+
+## D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable
+- **Status:** approved
+- **Rule:** Admin and Administrator can edit four shared laundry settings:
+  confirmation window (1–60 minutes, default 10), suspension threshold
+  (1–20 strikes, default 3), handover (0–60 minutes in steps of 5, default 10)
+  and Live-queue offer validity (1–30 minutes, default 5). A Live-queue offer
+  can expire sooner when the cycle needs to start sooner.
+- **Effective timing:** Save the confirmation window and handover on each
+  Reservation and the handover and expiration on each Live-queue offer.
+  Changes preserve existing times. A Reservation created by accepting
+  an offer uses the offer's handover and the confirmation window at booking.
+  Apply the new threshold when the next new strike is evaluated and preserve
+  existing suspensions. Short-use exemptions use the Reservation's confirmation
+  window. The reminders, restoration hold and closing extension retain
+  their timing under D-032, D-043 and D-044.
+- **Interface:** Group the four settings on the existing Reservation history
+  page. Show the configuration instructions only in the Administrator's
+  in-app guide. Show residents the time limits applicable to their Reservations
+  and offers.
+- **Policy notices:** For each save that changes values, publish one in-app
+  notice per resident. Include only the changed values and explain that
+  existing Reservations and offers keep their deadlines. Use Web Push or the
+  email fallback under D-044. Identical saves produce no further notice.
+- **Replaces:** The four fixed values specified in D-032 and D-043.
+- **Why:** Let the residence Administrator tune the pilot without redeploying
+  or changing times already communicated to residents.
+- **Evidence:** Owner approved the ranges, permissions, guide visibility,
+  timing for existing records and policy notices.

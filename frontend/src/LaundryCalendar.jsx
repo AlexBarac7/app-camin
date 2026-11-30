@@ -13,7 +13,6 @@ const suspensionFormat = new Intl.DateTimeFormat('ro-RO', { timeZone, dateStyle:
 const deadlineFormat = new Intl.DateTimeFormat('ro-RO', { timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const minute = 60_000;
 const step = 5 * minute;
-const handover = 10 * minute;
 const closingExtension = 15 * minute;
 const control = 'camin-control';
 const primary = 'camin-primary';
@@ -68,6 +67,7 @@ function calendarBlocks(calendar, now) {
 function bookingOptions(calendar, blocks, now, maxUse) {
   const closes = +new Date(calendar.closesAt);
   const latest = +new Date(calendar.latestStart);
+  const handover = calendar.handoverMinutes * minute;
   const options = new Map();
   for (const block of blocks) {
     if (block.reservation) continue;
@@ -242,7 +242,7 @@ function CalendarDay({ machine, day, today, queue, onChange, onNextDay, children
   const start = options.has(selection.start) ? selection.start : 0;
   const endings = options.get(start) ?? [];
   const end = endings.includes(selection.end) ? selection.end : 0;
-  const useEnd = end && (end === +new Date(calendar.closesAt) ? end : end - handover);
+  const useEnd = end && (end === +new Date(calendar.closesAt) ? end : end - calendar.handoverMinutes * minute);
   const quota = quotaPreview?.start === start && quotaPreview.snapshot === data ? quotaPreview : null;
   const quotaMinutes = quota?.quotaMinutes ?? calendar?.usageQuotaMinutes;
   const overQuota = end > 0 && quota?.availableMinutes < (useEnd - start) / minute;

@@ -2104,4 +2104,148 @@ test('operator statistics on disposable PostgreSQL', async t => {
     assert.equal(queueEmail.id, activeOffer);
     assert.match(queueEmail.message, /^E rândul tău\./);
   });
+
+  await t.test('operators configure laundry rules without changing existing reservation deadlines or offers', async t => {
+    const base = new URL(endpoint).origin;
+    const policy = '/api/admin/reservation-timing-policy';
+    const equipment = '/api/laundry-machines/' + machines.washer;
+    const day = '2025-05-19';
+    const time = minute => new Date(Date.parse(day + 'T08:00:00+03:00') + minute * 60_000).toISOString();
+    const call = (path, user, method = 'GET', body) => fetch(base + path, {
+      method, headers: { origin: 'http://localhost:5173', 'content-type': 'application/json',
+        ...(user && { cookie: user.cookie }) }, body: JSON.stringify(body),
+    });
+    const book = async (user, start, end) => {
+      const response = await call(equipment + '/reservations', user, 'POST', { startsAt: time(start), endsAt: time(end) });
+      assert.equal(response.status, 201);
+      return response.json();
+    };
+    const queue = async user => {
+      const response = await call(equipment + '/queue', user, 'POST', { durationMinutes: 30 });
+      assert.equal(response.status, 201);
+      const { rows: [offer] } = await db.query(`
+        SELECT offer.id, offer.expires_at, offer.ends_at FROM laundry_queue_offers offer
+        JOIN laundry_queue_entries entry ON entry.id = offer.entry_id
+        WHERE entry.user_id = $1 AND offer.status = 'pending'`, [user.id]);
+      return offer;
+    };
+    const defaults = { confirmationMinutes: 10, strikeThreshold: 3, handoverMinutes: 10, queueOfferMinutes: 5 };
+    const settings = { confirmationMinutes: 15, strikeThreshold: 1, handoverMinutes: 20, queueOfferMinutes: 12 };
+    assert.equal((await call(policy, null)).status, 401);
+    assert.equal((await call(policy, first)).status, 403);
+    assert.equal((await call(policy, first, 'PUT', settings)).status, 403);
+    const initial = await call(policy, operator);
+    assert.equal(initial.status, 200);
+    assert.deepEqual(await initial.json(), defaults);
+    t.after(async () => {
+      await call(policy, operator, 'PUT', defaults);
+      scheduleClock = undefined;
+    });
+    for (const invalid of [{ confirmationMinutes: 0 }, { strikeThreshold: 21 }, { handoverMinutes: 12 }, { queueOfferMinutes: 31 }]) {
+      assert.equal((await call(policy, operator, 'PUT', { ...settings, ...invalid })).status, 400);
+    }
+    const resident = await account('new-rules');
+    const oldQueueResident = await account('old-offer');
+    const newQueueResident = await account('new-offer');
+    const residentWithStrike = await account('existing-strike');
+    scheduleClock = new Date(time(0));
+    const { rows: [missed] } = await db.query(`
+      INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at, cancelled_at, cancellation_reason)
+      VALUES ($1, $2, $3, $4, $5, $6, 'Neprezentare') RETURNING id`,
+    [machines.washer, residentWithStrike.id, time(-60), time(-25), time(-15), time(-50)]);
+    await db.query('INSERT INTO laundry_strikes (reservation_id, user_id, issued_at) VALUES ($1, $2, $3)',
+      [missed.id, residentWithStrike.id, time(-50)]);
+    const previous = await book(resident, 120, 180);
+    const oldOffer = await queue(oldQueueResident);
+    assert.equal(oldOffer.expires_at.toISOString(), time(5));
+    assert.equal((await call(policy, operator, 'PUT', settings)).status, 204);
+    assert.deepEqual(await (await call(policy, admin)).json(), settings);
+    assert.equal((await db.query('SELECT 1 FROM laundry_suspensions WHERE user_id = $1', [residentWithStrike.id])).rowCount, 0);
+    assert.equal((await call(equipment + '/queue/offers/' + oldOffer.id, oldQueueResident, 'POST', { action: 'accept' })).status, 201);
+    const { rows: [accepted] } = await db.query(`
+      SELECT ends_at - use_ends_at = interval '10 minutes' AS old_handover
+      FROM laundry_reservations WHERE user_id = $1`, [oldQueueResident.id]);
+    assert.equal(accepted.old_handover, true);
+    const current = await book(resident, 240, 300);
+    const calendar = await (await call(equipment + '/calendar?day=' + day, resident)).json();
+    assert.equal(calendar.handoverMinutes, 20);
+    const oldEntry = calendar.reservations.find(row => row.id === previous.id);
+    const newEntry = calendar.reservations.find(row => row.id === current.id);
+    assert.deepEqual([oldEntry.useEndsAt, oldEntry.confirmBy], [time(170), time(130)]);
+    assert.deepEqual([newEntry.useEndsAt, newEntry.confirmBy], [time(280), time(255)]);
+    scheduleClock = new Date(time(45));
+    const newOffer = await queue(newQueueResident);
+    assert.equal(newOffer.expires_at.toISOString(), time(57));
+    assert.equal(newOffer.ends_at.toISOString(), time(107));
+    assert.equal((await call(equipment + '/queue/offers/' + newOffer.id, newQueueResident, 'POST', { action: 'decline' })).status, 204);
+    scheduleClock = new Date(time(129));
+    assert.equal((await call(equipment + '/reservations/' + previous.id + '/confirm', resident, 'POST')).status, 204);
+    const { advanceWaitingQueues } = await import('../src/modules/laundry/live-queue.js');
+    const tick = () => advanceWaitingQueues(databaseWithClock(db, () => scheduleClock));
+    scheduleClock = new Date(time(240));
+    await tick();
+    const { rows: [notice] } = await db.query(`
+      SELECT id, message FROM laundry_notifications WHERE reservation_id = $1 AND kind = 'reservation-start'`, [current.id]);
+    assert.match(notice.message, /15 minute/);
+    const { notificationDeliveryJoins, notificationDeliveryTiming } =
+      await import('../src/modules/notifications/notification-delivery.js');
+    const { rows: [delivery] } = await db.query(`
+      SELECT ${notificationDeliveryTiming} FROM laundry_notifications notice
+      ${notificationDeliveryJoins} WHERE notice.id = $1`, [notice.id]);
+    assert.equal(delivery.expires_at.toISOString(), time(255));
+    scheduleClock = new Date(time(254));
+    await tick();
+    assert.equal((await db.query('SELECT 1 FROM laundry_strikes WHERE reservation_id = $1', [current.id])).rowCount, 0);
+    scheduleClock = new Date(time(255));
+    await tick();
+    const { rows: [strike] } = await db.query('SELECT suspension_id FROM laundry_strikes WHERE reservation_id = $1', [current.id]);
+    assert.ok(strike.suspension_id);
+
+    const next = await book(residentWithStrike, 360, 420);
+    scheduleClock = new Date(time(375));
+    await tick();
+    const { rows: [trigger] } = await db.query('SELECT suspension_id FROM laundry_strikes WHERE reservation_id = $1', [next.id]);
+    assert.ok(trigger.suspension_id);
+  });
+
+  await t.test('reservation timing changes notify residents once and only list changed values', async () => {
+    const subscribed = await account('timings-push');
+    const unsubscribed = await account('timings-email');
+    await db.query(`
+      INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+      VALUES ($1, 'https://fcm.googleapis.com/fcm/send/timings-test', 'fixture', 'fixture')`, [subscribed.id]);
+    const url = endpoint.replace('/statistics', '/reservation-timing-policy');
+    const headers = { cookie: operator.cookie, origin: 'http://localhost:5173', 'content-type': 'application/json' };
+    const save = settings => fetch(url, { method: 'PUT', headers, body: JSON.stringify(settings) });
+    const notices = async resident => (await db.query(`
+      SELECT notice.message,
+        EXISTS (SELECT 1 FROM push_deliveries WHERE notification_id = notice.id) AS pushed,
+        EXISTS (SELECT 1 FROM laundry_notification_emails WHERE notification_id = notice.id) AS emailed
+      FROM laundry_notifications notice
+      WHERE notice.user_id = $1 AND notice.kind = 'laundry-policy' AND notice.message LIKE 'Regulile de rezervare s-au schimbat%'
+      ORDER BY notice.id`, [resident.id])).rows;
+
+    const initial = await (await fetch(url, { headers })).json();
+    assert.equal((await save(initial)).status, 204);
+    assert.deepEqual(await notices(subscribed), []);
+
+    const revised = { ...initial, confirmationMinutes: 15, strikeThreshold: 4, handoverMinutes: 20, queueOfferMinutes: 12 };
+    const responses = await Promise.all([save(revised), save(revised)]);
+    assert.deepEqual(responses.map(response => response.status), [204, 204]);
+    const messages = await notices(subscribed);
+    assert.equal(messages.length, 1);
+    const [{ message }] = messages;
+    assert.match(message, /confirmarea începerii: 15 min.*prag de suspendare: 4 strike-uri.*pauza de predare: 20 min.*oferta Live-queue: 12 min/);
+    assert.match(message, /Rezervările și ofertele deja emise își păstrează termenele/);
+    assert.deepEqual(messages, [{ message, pushed: true, emailed: false }]);
+    assert.deepEqual(await notices(unsubscribed), [{ message, pushed: false, emailed: true }]);
+    assert.deepEqual(await notices(operator), []);
+    assert.deepEqual(await notices(admin), []);
+
+    assert.equal((await save({ ...revised, queueOfferMinutes: 7 })).status, 204);
+    const latest = await notices(subscribed);
+    assert.equal(latest.length, 2);
+    assert.equal(latest[1].message, 'Regulile de rezervare s-au schimbat (oferta Live-queue: 7 min). ' +
+      'Rezervările și ofertele deja emise își păstrează termenele.');
+  });
 });

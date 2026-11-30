@@ -519,7 +519,8 @@ export default function ResidentAccess() {
   const canManage = account?.role === 'admin' || account?.role === 'administrator';
   let content;
   if (showNav && !account) content = sessionError ? <p role="alert">{unavailable}</p> : <p role="status">Se verifică sesiunea…</p>;
-  else if (guide) content = <UsageGuide reportsPath={canManage ? operatorReportsPath : personalReportsPath} canManage={canManage} />;
+  else if (guide) content = <UsageGuide reportsPath={canManage ? operatorReportsPath : personalReportsPath}
+    canManage={canManage} isAdministrator={account?.role === 'administrator'} />;
   else if (route === '/cont') content = <Account account={account} />;
   else if (route === '/am-uitat-parola') content = <PasswordResetRequest />;
   else if (inbox) content = <Notifications onUnreadCount={setInboxUnreadCount}

@@ -13,12 +13,17 @@ export function scheduleDay(row, type, day, now) {
   return {
     day, opens, closes, open: opens !== null && opens <= now && now < closes,
     maximumCycleMinutes: type === 'washer' ? row.washer_minutes : row.dryer_minutes,
+    confirmationMinutes: row.confirmation_minutes,
+    handoverMinutes: row.handover_minutes,
+    queueOfferMinutes: row.queue_offer_minutes,
   };
 }
 
 export async function scheduleFor(database, type, day, now) {
   if (!validDay(day)) return null;
-  const { rows: [row] } = await database.query('SELECT * FROM laundry_schedule_for($1)', [day]);
+  const { rows: [row] } = await database.query(`
+    SELECT schedule.*, policy.confirmation_minutes, policy.handover_minutes, policy.queue_offer_minutes
+    FROM laundry_schedule_for($1) schedule CROSS JOIN laundry_attendance_policy policy`, [day]);
   return scheduleDay(row, type, day, now);
 }
 
