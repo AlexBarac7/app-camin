@@ -4,6 +4,24 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Apply database migrations during local Compose startup
+
+Tool: Codex (free-form chat prompt, followed by the repository's build workflow).
+
+What I asked for (briefly): Have Docker Compose initialize PostgreSQL before
+the API starts so local setup needs one Compose command.
+
+What I received: A one-shot migration service, an updated quick start and
+decision D-046. In a separate checkout with an empty volume, Compose was
+ready in 21.4 seconds with 32 migrations applied and 30 equipment records.
+Admin setup, login, readiness and catalog reads succeeded. A restart reused
+the same account and session. A migration connection failure blocked API
+and frontend startup. Backend tests, the frontend build and ledger checks
+passed.
+
+What I did with it: I approved automatic local migrations and chose to keep
+the existing, explicit setup for the first Admin account.
+
 ## 2026-11-30 · Document the implemented REST API
 
 Tool: Codex (free-form chat prompt, followed by `/plan` and `/build`).

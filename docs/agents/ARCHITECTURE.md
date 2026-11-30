@@ -91,9 +91,11 @@ subscription while permission is granted.
 
 ## Database and diagnostics
 
-PostgreSQL 17 persists in the Compose `postgres_data` volume. Apply numbered
-migrations explicitly. The runner validates the applied checksums and commits
-each migration together with its history entry.
+PostgreSQL 17 persists in the Compose `postgres_data` volume. The one-shot
+`migrate` service runs after PostgreSQL is healthy and before the API starts.
+The runner validates applied checksums and commits each migration with its
+history entry. Admin setup is a separate command. See
+[D-046](DECISIONS.md#d-046--apply-versioned-postgresql-migrations-at-local-compose-startup).
 
 [C-003](CONTRACTS.md#c-003--admin-service-status-and-internal-readiness) defines the
 Admin health and readiness endpoints and the four-second readiness deadline.

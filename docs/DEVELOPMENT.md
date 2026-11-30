@@ -20,7 +20,7 @@ to the backend `PG*` variables. Keep credentials in the shell. Use
 | `PHOTO_S3_ACCESS_KEY`, `PHOTO_S3_SECRET_KEY` | Optional photo storage credentials. Compose supplies the internal endpoint and default bucket. |
 
 Compose bind-mounts `backend/src` and `frontend/src`. Rebuild when changing
-dependencies, Vite configuration, Dockerfiles or built-in assets in
+dependencies, SQL migrations, Vite configuration, Dockerfiles or built-in assets in
 `frontend/public`, including the service worker. When changing environment
 variables, recreate the affected container with the desired variables exported.
 
@@ -57,14 +57,20 @@ Use numbered files in [`backend/migrations`](../backend/migrations). The runner
 applies each file and its checksum in one transaction. It keeps successfully
 applied files immutable.
 
+On local startup, Compose runs the existing migration command in the
+`migrate` service after PostgreSQL becomes healthy. The API starts after
+the migration service exits successfully. Rebuild when adding a SQL migration
+so the new file is included in the image.
+
 ```bash
-docker compose up -d --wait db
-docker compose run --rm --build --no-deps backend npm run migrate:status
-docker compose run --rm --no-deps backend npm run migrate
+docker compose up --build -d --wait
+docker compose logs migrate
 ```
 
-If a migration fails, inspect the pending file with `migrate:status` and
-rebuild the backend image after correcting it. If an applied checksum differs,
+If the migration service fails, inspect its logs. With PostgreSQL running, use
+`docker compose run --rm --build --no-deps migrate npm run migrate:status`
+to read migration status. After correcting a pending migration, rebuild and
+start the stack again. If an applied checksum differs,
 restore the applied file and express the correction as a new migration.
 
 ## PostgreSQL integration tests
@@ -82,7 +88,7 @@ Use fresh databases for reruns. The suites leave fixture data behind.
 
 ## Local resident access
 
-After applying migrations, create the initial Admin with an email address
+After the first successful startup, create the initial Admin with an email address
 and a password of 15–128 characters.
 
 ```bash
@@ -167,7 +173,7 @@ Use both `--profile mail` and `--profile photos` when testing with both services
 
 ## Troubleshooting
 
-Use `docker compose ps` and `docker compose logs --tail=50 backend frontend`
+Use `docker compose ps -a` and `docker compose logs --tail=50 migrate backend frontend`
 to inspect startup. With an existing database volume, use its original password.
 
 ```bash

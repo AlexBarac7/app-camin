@@ -11,7 +11,6 @@
 - D-002 · Node.js, Express, REST, and PostgreSQL for the backend
 - D-003 · Docker and Compose for local development
 - D-004 · Keep local environment values out of Git
-- D-005 · Apply versioned PostgreSQL migrations explicitly
 - D-007 · Require resident authentication to read the laundry catalog
 - D-009 · Notify only residents waiting to use defective equipment
 - D-010 · Cancel affected reservations and Live-queue entries when equipment is defective
@@ -38,6 +37,7 @@
 - D-043 · Let operators configure the laundry schedule and notify residents of changes · [Laundry decisions](decisions/laundry-decisions.md)
 - D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
+- D-046 · Apply versioned PostgreSQL migrations at local Compose startup
 
 ---
 
@@ -100,22 +100,6 @@
   [README setup instructions](../../README.md#first-run).
 - **Source:** user · confidence high
 
-## D-005 · Apply versioned PostgreSQL migrations explicitly
-- **Status:** approved
-- **Date:** 2026-11-21
-- **Rule:** Keep PostgreSQL schema changes in numbered SQL files. Apply them
-  with the explicit backend migration command. Correct a successfully applied
-  migration with a new file.
-- **Why:** The local PostgreSQL volume persists between runs, so changes need
-  to apply in order without rebuilding the database.
-- **Rejected:** No rejected alternatives or reasons were recorded.
-- **Evidence:** The project owner approved the migration plan after selecting
-  manual Compose execution and forward corrections. See the
-  [migration journal](../../AI_LOG.md#2026-11-21--p20-project-brief-and-postgresql-migrations)
-  and [migration runner](../../backend/src/migrations.js). The owner
-  reconfirmed the decision on 2026-11-27.
-- **Source:** user · confidence high
-
 ## D-007 · Require resident authentication to read the laundry catalog
 - **Status:** approved
 - **Date:** 2026-11-22
@@ -161,6 +145,24 @@
 - **Rejected:** No rejected alternatives or reasons were recorded.
 - **Evidence:** The owner confirmed [Q-011](OPEN-QUESTIONS.md#q-011--what-happens-to-reservations-when-equipment-is-marked-defective). [GitHub issue #9](https://github.com/AlexBarac7/app-camin/issues/9) tracks implementation.
 - **Source:** user · confidence high
+
+## D-046 · Apply versioned PostgreSQL migrations at local Compose startup
+- **Status:** approved
+- **Date:** 2026-11-30
+- **Rule:** Keep numbered PostgreSQL migrations and apply them with the existing
+  backend command. Local Docker Compose runs that command once PostgreSQL is
+  healthy and starts the API after the command succeeds. Keep the persistent
+  volume and create the initial Admin explicitly. Correct applied migrations
+  with a new file.
+- **Why:** A fresh local startup should initialize the schema and load the
+  inventory from the same Compose command that starts the application.
+- **Rejected:** A separate manual migration command on every first local setup
+  requires an extra step before the API can use an empty database.
+- **Evidence:** The owner approved the one-shot Compose migration service and
+  explicit Admin setup. See [compose.yaml](../../compose.yaml) and
+  [the development guide](../DEVELOPMENT.md#postgresql-migrations).
+- **Source:** user · confidence high
+- **Confirmed:** 2026-11-30
 
 ## Where to find other decisions
 

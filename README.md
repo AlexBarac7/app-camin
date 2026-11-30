@@ -14,12 +14,12 @@ cp -n .env.example .env
 read -rsp "PostgreSQL password: " POSTGRES_PASSWORD
 export POSTGRES_PASSWORD
 echo
-docker compose up -d --wait db
-docker compose run --rm --build --no-deps backend npm run migrate
 docker compose up --build -d --wait
 ```
 
 Keep the database password in the shell and reuse it with the existing volume.
+Compose waits for PostgreSQL, applies any pending migrations and then starts
+the API and frontend.
 The application is available at [localhost:5173](http://localhost:5173).
 See [local resident access](docs/DEVELOPMENT.md#local-resident-access) to
 create the first Admin account.

@@ -10,6 +10,7 @@
 ## Index
 - D-006 · Activate local resident accounts by invitation · _superseded-by D-021_
 - D-008 · Limit browser access to service status to one explicitly authorized account · _superseded-by D-021_
+- D-005 · Apply versioned PostgreSQL migrations explicitly · _superseded-by D-046_
 
 ### [Admin data](decisions/admin-data.md)
 - D-012 · Restrict administrative data views to the authorized operator · _superseded-by D-021_
@@ -47,3 +48,19 @@
 - **Why:** Service diagnostics are restricted to the operator selected locally.
 - **Evidence:** Owner requested implementation of the approved welcome and service
   status plan.
+
+## D-005 · Apply versioned PostgreSQL migrations explicitly
+- **Status:** superseded-by D-046
+- **Date:** 2026-11-21
+- **Rule:** Keep PostgreSQL schema changes in numbered SQL files. Apply them
+  with the explicit backend migration command. Correct a successfully applied
+  migration with a new file.
+- **Why:** The local PostgreSQL volume persists between runs, so changes need
+  to apply in order without rebuilding the database.
+- **Rejected:** No rejected alternatives or reasons were recorded.
+- **Evidence:** The project owner approved the migration plan after selecting
+  manual Compose execution and forward corrections. See the
+  [migration journal](../../AI_LOG.md#2026-11-21--p20-project-brief-and-postgresql-migrations)
+  and [migration runner](../../backend/src/migrations.js). The owner
+  reconfirmed the decision on 2026-11-27.
+- **Source:** user · confidence high
