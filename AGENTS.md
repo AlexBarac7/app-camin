@@ -123,8 +123,9 @@ Do not print resolved Compose configuration: it contains the shell-supplied pass
 - Follow `docs/design/DESIGN.md` for existing UI and get approval for new product designs.
 
 ## 5. Release
-The default branch is `main`. The production deployment platform,
-configuration, and release process remain open in Q-004.
+The default branch is `main`. The pilot scope calls for Vercel to host the frontend
+and API, with a separate worker service sharing managed PostgreSQL with the API.
+Service providers, production configuration, and the release process remain open in Q-004.
 Commits, merges, pushes, tags, releases, and deployments require the user's authorization.
 
 ## 6. Definition of done
@@ -133,3 +134,8 @@ Commits, merges, pushes, tags, releases, and deployments require the user's auth
 - Backend tests and frontend build pass; Compose/API/SQL checks are reported honestly.
 - Verify UI changes in a browser when available and report physical-device checks separately.
 - New practices are candidate patterns; unknown facts are open questions.
+
+## Context files
+
+- [frontend/AGENTS.md](frontend/AGENTS.md) (Browser routes, interface guidance and Web Push)
+- [backend/AGENTS.md](backend/AGENTS.md) (API entry points, migrations and tests)

@@ -38,6 +38,7 @@
 - D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
 - D-046 · Apply versioned PostgreSQL migrations at local Compose startup
+- D-047 · Host and release the noncommercial pilot within free plans
 
 ---
 
@@ -161,6 +162,28 @@
 - **Evidence:** The owner approved the one-shot Compose migration service and
   explicit Admin setup. See [compose.yaml](../../compose.yaml) and
   [the development guide](../DEVELOPMENT.md#postgresql-migrations).
+- **Source:** user · confidence high
+- **Confirmed:** 2026-11-30
+
+## D-047 · Host and release the noncommercial pilot within free plans
+- **Status:** approved
+- **Date:** 2026-11-30
+- **Rule:** Host the frontend and Express API on Vercel Hobby Services under
+  one custom HTTPS origin per environment. Use separate Supabase Free
+  PostgreSQL 17 and private Storage projects in Frankfurt for rehearsal and
+  production. Run the worker on an existing Linux Docker host and use
+  Resend Free SMTP. Rehearsal uses test data. Production starts with approved
+  inventory and explicit Admin setup. An authorized operator releases a
+  verified commit using the versioned runbook, applying migrations before
+  replacing the worker and promoting the Vercel deployment.
+- **Why:** The pilot needs timely background jobs, isolated verification and
+  a repeatable release without new recurring costs.
+- **Rejected:** The existing polling cadence needs a paid Render worker and
+  exceeds the monthly Neon Free compute allowance. An on demand worker suits
+  rehearsal but cannot cover unsupervised pilot reminders.
+- **Evidence:** The owner approved the [Vercel deployment spec](../specs/0001-vercel-deployment/index.md)
+  and the associated [Q-004](OPEN-QUESTIONS.md#q-004--what-is-the-repository-remote-and-release-process)
+  answer.
 - **Source:** user · confidence high
 - **Confirmed:** 2026-11-30
 

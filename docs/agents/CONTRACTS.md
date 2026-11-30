@@ -15,7 +15,10 @@
 - C-004 · Operator statistics · provided
 - C-005 · Laundry schedule and dated exceptions · provided
 - C-006 · Configurable laundry timing and suspension threshold · provided
-- C-007 · Application REST API · provided
+- C-007 · Application REST API · provided · _superseded-by C-008_
+
+### [Application rest](contracts/application-rest.md)
+- C-008 · Application REST API with staged production photo uploads · provided
 
 ## Provided
 
@@ -127,7 +130,7 @@
 - **Evidence:** D-045.
 
 ### C-007 · Application REST API
-- **Status:** approved
+- **Status:** superseded-by C-008
 - **Interface:** The Express backend provides the browser-facing HTTP API under
   `/api`. It uses session cookies for protected operations, JSON for structured
   data, multipart input and private JPEG responses for photos, and Server-Sent
@@ -139,7 +142,6 @@
   [backend integration suites](../../backend/test-integration).
 - **Evidence:** D-002 and [Express route composition](../../backend/src/app.js).
   The owner approved documenting the implemented interface and registering it here.
-- **Confirmed:** 2026-11-30
 
 ## Consumed
 

@@ -12,7 +12,7 @@
 - Q-001 · What does app-camin do, and who uses it? · _investigating_
 - Q-002 · Which stack and runtime should the application use? · _answered_
 - Q-003 · Does this project include a visual interface? · _answered_
-- Q-004 · What is the repository remote and release process?
+- Q-004 · What is the repository remote and release process? · _answered_
 - Q-005 · Which business rules and users should the product support?
 - Q-006 · Who manages the laundry catalog and with what permissions?
 - Q-007 · What are the drying room's operating hours? · _answered_
@@ -57,11 +57,16 @@
 - **Confirmed:** 2026-11-12
 
 ## Q-004 · What is the repository remote and release process?
-- **Status:** open
+- **Status:** answered
 - **Blocks:** Upstream synchronization, deployment, and release commands.
 - **Who answers:** Project owner
-- **Owner input:** The GitHub remote and upstream are configured. The choice of
-  deployment platform, production configuration, and release process remain open.
+- **Answer:** The GitHub remote and upstream are configured. Use Vercel Hobby
+  with a custom domain, isolated Supabase Free projects, Resend Free, and a
+  worker on an existing Linux Docker host. Rehearse with test data and start
+  production with a fresh database containing approved inventory. Release
+  manually from a verified commit with separate production authorization.
+- **Decision:** [D-047](DECISIONS.md#d-047--host-and-release-the-noncommercial-pilot-within-free-plans).
+- **Confirmed:** 2026-11-30
 
 ## Q-005 · Which business rules and users should the product support?
 - **Status:** open

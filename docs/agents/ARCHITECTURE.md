@@ -23,8 +23,9 @@ flowchart LR
 
 Docker Compose runs the development services. The Vite build produces static
 assets. See [local development](../DEVELOPMENT.md) for configuration, migration
-commands and test services. Production deployment remains open in
-[Q-004](OPEN-QUESTIONS.md#q-004--what-is-the-repository-remote-and-release-process).
+commands and test services. [D-047](DECISIONS.md#d-047--host-and-release-the-noncommercial-pilot-within-free-plans)
+records the approved production design. Implementation and release verification
+are tracked in [spec 0001](../specs/0001-vercel-deployment/index.md).
 
 ## Code map
 
