@@ -6,28 +6,28 @@ Add new entries at the top, in reverse chronological order.
 
 ## 2026-11-30 · Document the implemented REST API
 
-Unealta: Codex (prompt liber în chat, urmat de fluxul `/plan` și `/build`).
+Tool: Codex (free-form chat prompt, followed by `/plan` and `/build`).
 
-Ce am cerut (pe scurt): Document the REST API as implemented and link the
+What I asked for (briefly): Document the REST API as implemented and link the
 documentation from the contract register.
 
-Ce am primit: [API.md](API.md) covers 63 HTTP operations with role
+What I received: [API.md](API.md) covers 63 HTTP operations with role
 requirements and request and response examples. The route inventory,
 examples, local API checks, backend tests, frontend build and ledger
 validation passed.
 
-Ce am făcut cu ea: I approved the documentation plan and the C-007
+What I did with it: I approved the documentation plan and the C-007
 entry, confirmed that `scrypt` meets the password hashing requirement, and
 asked to publish the documentation branch.
 
 ## 2026-11-30 · Make four laundry rules configurable
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Make the confirmation window, suspension threshold,
+What I asked for (briefly): Make the confirmation window, suspension threshold,
 equipment handover and Live-queue offer validity editable.
 
-Ce am primit: The fields were added under **Istoricul rezervărilor → Reguli de
+What I received: The fields were added under **Istoricul rezervărilor → Reguli de
 rezervare** and linked to instructions visible only in the Administrator's
 usage guide. Migration 032 keeps the existing defaults and preserves the timing
 of issued Reservations and offers. A threshold change takes effect when the
@@ -42,18 +42,18 @@ All 21 backend tests and 56 PostgreSQL 17 integration tests passed. The
 frontend build and ledger validation passed. Chromium verified the settings
 and guide access. Migration 032 was applied to the local database.
 
-Ce am făcut cu ea: I approved making the four rules configurable. I changed a rule
+What I did with it: I approved making the four rules configurable. I changed a rule
 as Administrator and confirmed real delivery through Web Push on a subscribed
 account and email on a separate account without a subscription.
 
 ## 2026-11-30 · Shorten and refresh repository documentation
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Shorten the README and bring the technical
+What I asked for (briefly): Shorten the README and bring the technical
 documentation up to date.
 
-Ce am primit: The README covers the app's purpose, startup, environment
+What I received: The README covers the app's purpose, startup, environment
 variables, a short architecture diagram, implementation status and checks.
 The local development guide holds migration, test account, SMTP, Web Push and
 storage procedures. The architecture page describes the running modules,
@@ -70,17 +70,17 @@ Backend tests, the frontend build, ledger validation and the diff check
 passed. Relative documentation links and the Compose configuration were
 validated.
 
-Ce am făcut cu ea: I supplied the interview contacts' names and roles for the
+What I did with it: I supplied the interview contacts' names and roles for the
 credits. The journal does not record a separate review after delivery.
 
 ## 2026-11-30 · Restore device alerts after signing back in
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Investigate why device alerts appeared disabled on
+What I asked for (briefly): Investigate why device alerts appeared disabled on
 every sign-in and restore the saved preference.
 
-Ce am primit: Sign-out had removed both the server registration and the
+What I received: Sign-out had removed both the server registration and the
 browser subscription. The updated flow detaches the server registration and
 remembers the account's choice on that origin. Signing back in to the same
 account reuses the browser subscription when browser permission remains
@@ -93,16 +93,16 @@ that detaching reports whether that account owned the subscription. All 75
 backend and integration tests, the frontend build, and the ledger and
 whitespace checks passed.
 
-Ce am făcut cu ea: I reported that alerts appeared disabled on every sign-in.
+What I did with it: I reported that alerts appeared disabled on every sign-in.
 The journal does not record my acceptance of the fix.
 
 ## 2026-11-30 · Email fallback for Web Push alerts
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Extend email fallback to every Web Push alert.
+What I asked for (briefly): Extend email fallback to every Web Push alert.
 
-Ce am primit: D-044 extends the end-reminder rule to reservations, Live-queue,
+What I received: D-044 extends the end-reminder rule to reservations, Live-queue,
 equipment, maintenance, administrator announcements and changes to usage rules.
 Access requests keep their existing dedicated email delivery. Migration 031
 preserves the existing end-reminder jobs and extends their queue. The notice
@@ -117,18 +117,18 @@ the frontend build and ledger check. Mailpit verified the subject, message and
 link using a fictitious address. The migration was applied to the local
 development database.
 
-Ce am făcut cu ea: I confirmed the schedule notifications appeared on a
+What I did with it: I confirmed the schedule notifications appeared on a
 physical phone and approved extending the fallback. The journal does not
 record a separate acceptance test by me for the new fallback.
 
 ## 2026-11-30 · Document the laundry rules in the usage guide
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Add a guide for Admin and Administrator covering the
+What I asked for (briefly): Add a guide for Admin and Administrator covering the
 settings they can change and the messages residents receive.
 
-Ce am primit: The operator-only topic explains the weekly schedule, maximum
+What I received: The operator-only topic explains the weekly schedule, maximum
 cycle durations, dated exceptions, conflicts with protected intervals, the
 daily limit and rolling quotas. The shared **Notificări** topic explains how a
 resident reads a dated exception and checks the calendar for that date.
@@ -137,17 +137,17 @@ The frontend build, ledger check and diff check passed. Chromium verified the
 operator topic for Admin and Administrator and the shared topic for all three
 roles, using simulated sessions over the local HTTPS route.
 
-Ce am făcut cu ea: The journal records the browser checks performed by the
+What I did with it: The journal records the browser checks performed by the
 assistant. My follow-up after receiving the guide was not recorded.
 
 ## 2026-11-29 · Notify residents when the weekly hours change
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Include changes to weekly hours in the notifications
+What I asked for (briefly): Include changes to weekly hours in the notifications
 residents receive. The existing rule covered dated exceptions and quotas.
 
-Ce am primit: D-043 superseded D-042. A successful weekly change now creates
+What I received: D-043 superseded D-042. A successful weekly change now creates
 one notice listing the changed days and their new hours or closure. The save
 records in-app notices and Web Push jobs in the same transaction. An identical
 save creates no extra notice.
@@ -158,20 +158,20 @@ creates no notice. All 44 Reservation integration tests and 21 backend tests
 passed. The frontend build and ledger check passed. After a backend restart,
 the private Tailscale HTTPS page returned HTTP 200.
 
-Ce am făcut cu ea: I reproduced the missing resident notice on my phone,
+What I did with it: I reproduced the missing resident notice on my phone,
 verified that the weekly hours were saved and approved including weekly
 changes. Receipt of the new Push message on a physical device was left for
 manual testing.
 
 ## 2026-11-29 · Configurable laundry hours and dated exceptions
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Configure a shared weekly schedule for both laundry
+What I asked for (briefly): Configure a shared weekly schedule for both laundry
 rooms and the drying room, separate washer and dryer cycle maxima, and
 exceptions that replace the hours for one date.
 
-Ce am primit: Admin and Administrator can edit these settings under
+What I received: Admin and Administrator can edit these settings under
 **Rezervări → Reguli de utilizare**. Migration 030 seeds the existing hours
 and durations. The same effective window governs the calendar, quota preview,
 Live-queue and restoration offers. The handover exception moves with closing
@@ -188,17 +188,17 @@ inbox. Migration 030 was applied locally. Private HTTPS access over Tailscale
 was restored for phone testing and the frontend was rebuilt with the updated
 Push service worker.
 
-Ce am făcut cu ea: I approved the schedule and selected in-app and opt-in
+What I did with it: I approved the schedule and selected in-app and opt-in
 Web Push notices for effective dated exceptions and rolling quota changes.
 
 ## 2026-11-29 · Operator statistics
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Add an operator-only **Statistici** page for laundry
+What I asked for (briefly): Add an operator-only **Statistici** page for laundry
 use and maintenance resolution time.
 
-Ce am primit: The page shows confirmed laundry minutes by room and local hour,
+What I received: The page shows confirmed laundry minutes by room and local hour,
 a resident ranking split by washer and dryer use, and average elapsed
 resolution time for all maintenance reports resolved during the selected
 period. The default includes today and the preceding six calendar days in
@@ -213,17 +213,17 @@ run used isolated PostgreSQL while Docker Desktop was stopped. The statistics
 were committed as `30235fa` on `feat/admin-statistics`, based on
 `feat/laundry-daily-limits`.
 
-Ce am făcut cu ea: I approved the operator-only page and asked to bring the
+What I did with it: I approved the operator-only page and asked to bring the
 local Compose stack back up with the existing database.
 
 ## 2026-11-29 · Show the resident's usage quota in the calendar
 
-Unealta: Codex (GPT-6). Comanda sau tipul de prompt nu este consemnat.
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-Ce am cerut (pe scurt): Show the equipment type's configured quota and the
+What I asked for (briefly): Show the equipment type's configured quota and the
 longest usage duration allowed by the quota from the selected start time.
 
-Ce am primit: The equipment calendar warns before confirmation when the
+What I received: The equipment calendar warns before confirmation when the
 chosen duration exceeds the quota. The signed-in resident's preview is
 recalculated after cancellation or early finish. The booking still checks
 the quota in its transaction. D-040 records the approved behavior and Q-015
@@ -241,7 +241,7 @@ build, ledger, diff and quiet Compose configuration checks also passed. The
 running frontend served the new calendar code and the backend readiness
 endpoint returned HTTP 200.
 
-Ce am făcut cu ea: I approved the preview and confirmed in the browser that
+What I did with it: I approved the preview and confirmed in the browser that
 the quota information displayed as expected with a resident account.
 
 ## 2026-11-29 · Rolling seven-day laundry usage quotas
