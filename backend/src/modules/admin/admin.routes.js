@@ -1,6 +1,6 @@
 import { json, Router } from 'express';
 import { localOrigins, requireSession } from '../auth/auth.routes.js';
-import { isTestAccount, testAdminEmail } from '../auth/account-roles.js';
+import { accountRole, isTestAccount, testAdminEmail } from '../auth/account-roles.js';
 import { normalizeEmail } from '../auth/credentials.js';
 import {
   finishAccessRejection, finishInvitationDelivery, listAccessRequests, startAccessRejection, startInvitationDelivery,
@@ -23,6 +23,8 @@ const tables = new Map([
     FROM laundry_reservations ORDER BY id LIMIT $1 OFFSET $2`],
   ['migrations', `SELECT version, filename, applied_at
     FROM public.schema_migrations ORDER BY version LIMIT $1 OFFSET $2`],
+  ['accounts', `SELECT id, email, can_view_service_status, can_manage_equipment
+    FROM users ORDER BY id LIMIT $1 OFFSET $2`],
 ]);
 
 function validReservationId(value) {
@@ -258,10 +260,19 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
     const page = readPage(req.query.page);
     if (!page) return res.status(400).json({ message: 'Pagina nu este validă.' });
     const { rows, fields } = await database.query(query, [pageSize + 1, (page - 1) * pageSize]);
+    const pageRows = rows.slice(0, pageSize);
+    if (req.params.table === 'accounts') {
+      const { testAccounts } = req.app.locals;
+      return res.json({
+        ...pageResult(rows, page),
+        columns: [{ name: 'id', type: 'bigint' }, { name: 'email', type: 'text' }, { name: 'role', type: 'text' }],
+        rows: pageRows.map(account => ({ id: account.id, email: account.email, role: accountRole(account, testAccounts) })),
+      });
+    }
     res.json({
       ...pageResult(rows, page),
       columns: fields.map(({ name, dataTypeID }) => ({ name, type: columnTypes[dataTypeID] })),
-      rows: rows.slice(0, pageSize),
+      rows: pageRows,
     });
   });
 

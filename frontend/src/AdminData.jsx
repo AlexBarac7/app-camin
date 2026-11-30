@@ -11,6 +11,7 @@ const tables = [
   ['equipment', 'Echipamente', 'laundry_machines'],
   ['reservations', 'Rezervări', 'laundry_reservations'],
   ['migrations', 'Migrări', 'schema_migrations'],
+  ['accounts', 'Utilizatori', 'users'],
 ];
 
 export function AdminNav({ current, role }) {

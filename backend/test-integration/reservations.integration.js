@@ -128,6 +128,11 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
     assert.equal((await request(endpoint, 'GET', 2)).status, 401);
     assert.equal((await request(endpoint, 'GET', 1)).status, 403);
   }
+  const accountsEndpoint = adminTables + '/accounts';
+  assert.equal((await request(accountsEndpoint, 'GET', 2)).status, 401);
+  assert.equal((await request(accountsEndpoint, 'GET', 1)).status, 403);
+  await db.query('UPDATE users SET can_manage_equipment = true WHERE id = $1', [users[1].id]);
+  assert.equal((await request(accountsEndpoint, 'GET', 1)).status, 403);
   await db.query('UPDATE users SET can_view_service_status = true WHERE id = $1', [users[0].id]);
   const get = async endpoint => {
     const response = await request(endpoint);
@@ -135,6 +140,14 @@ test('authenticated laundry reservations on disposable PostgreSQL', async t => {
     assert.equal(response.headers.get('cache-control'), 'no-store');
     return response.json();
   };
+  const accounts = await get(accountsEndpoint);
+  assert.deepEqual(accounts.columns.map(column => column.name), ['id', 'email', 'role']);
+  assert.deepEqual(accounts.rows, [
+    { id: users[0].id, email: 'first@example.test', role: 'admin' },
+    { id: users[1].id, email: 'second@example.test', role: 'administrator' },
+  ]);
+  await db.query('UPDATE users SET can_manage_equipment = false WHERE id = $1', [users[1].id]);
+  assert.equal((await get(accountsEndpoint)).rows[1].role, 'resident');
   const filtered = await get(adminReservations + '?machineId=' + fixture.machine + '&day=' + fixture.day + '&status=cancelled');
   assert.deepEqual(filtered.items.map(row => row.id), [id]);
   assert.equal(filtered.items[0].use_ends_at, at(50));
