@@ -81,7 +81,7 @@ flowchart LR
 
 **Still open**
 
-- Production deployment on Railway, including production database, mail and photo storage configuration.
+- Choice of production deployment platform and configuration for the database, mail and photo storage.
 - Live pilot validation with the real inventory, at least 10 resident accounts and 20 real Reservations.
 
 ## Development checks

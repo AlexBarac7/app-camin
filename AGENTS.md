@@ -122,8 +122,8 @@ Do not print resolved Compose configuration: it contains the shell-supplied pass
 - Follow `docs/design/DESIGN.md` for existing UI and get approval for new product designs.
 
 ## 5. Release
-The default branch is `main`. Railway is the intended deployment target.
-Production configuration and release process remain open in Q-004.
+The default branch is `main`. The production deployment platform,
+configuration, and release process remain open in Q-004.
 Commits, merges, pushes, tags, releases, and deployments require the user's authorization.
 
 ## 6. Definition of done
