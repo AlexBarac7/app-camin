@@ -53,9 +53,9 @@
   module replacement and a production build for static assets.
 - **Rejected:** No alternatives were recorded.
 - **Evidence:** [Q-002](OPEN-QUESTIONS.md#q-002--which-stack-and-runtime-should-the-application-use),
-  [frontend/package.json](../../frontend/package.json).
+  [frontend/package.json](../../frontend/package.json). The owner reconfirmed
+  the decision on 2026-11-27.
 - **Source:** user · confidence medium
-- **Confirmed:** 2026-11-27
 
 ## D-002 · Node.js, Express, REST, and PostgreSQL for the backend
 - **Status:** approved
@@ -102,51 +102,65 @@
 
 ## D-005 · Apply versioned PostgreSQL migrations explicitly
 - **Status:** approved
+- **Date:** 2026-11-21
 - **Rule:** Keep PostgreSQL schema changes in numbered SQL files. Apply them
   with the explicit backend migration command. Correct a successfully applied
   migration with a new file.
 - **Why:** The local PostgreSQL volume persists between runs, so changes need
   to apply in order without rebuilding the database.
+- **Rejected:** No rejected alternatives or reasons were recorded.
 - **Evidence:** The project owner approved the migration plan after selecting
-  manual Compose execution and forward corrections.
-- **Confirmed:** 2026-11-27
+  manual Compose execution and forward corrections. See the
+  [migration journal](../../AI_LOG.md#2026-11-21--p20-project-brief-and-postgresql-migrations)
+  and [migration runner](../../backend/src/migrations.js). The owner
+  reconfirmed the decision on 2026-11-27.
+- **Source:** user · confidence high
 
 ## D-007 · Require resident authentication to read the laundry catalog
 - **Status:** approved
+- **Date:** 2026-11-22
 - **Rule:** In the first version, residents need a valid session to view the
   laundry catalog. Resident access is read-only and includes machine names and
   locations.
 - **Why:** The catalog gives signed-in residents a way to identify and locate
   laundry machines while catalog management permissions are being decided.
+- **Rejected:** No rejected alternatives or reasons were recorded.
 - **Evidence:** The owner approved the read-only catalog plan, verified the
-  browser flow and confirmed recording the access rule as a decision.
-- **Confirmed:** 2026-11-22
+  browser flow and confirmed recording the access rule as a decision. See
+  the [catalog journal](../../AI_LOG.md#2026-11-22--read-only-laundry-catalog)
+  and the [catalog route](../../backend/src/app.js).
+- **Source:** user · confidence high
 
 ## D-009 · Notify only residents waiting to use defective equipment
 - **Status:** approved
+- **Date:** 2026-11-23
 - **Rule:** When equipment is marked defective, notify residents with an upcoming
   reservation or a Live-queue entry for that equipment and ask them to reserve
   another machine. A machine marked defective while available triggers no
   notification when nobody is waiting to use it. Do not broadcast the change to
-  other residents.
+  other residents. An example notice is „Mașina de spălat {număr} din {încăpere}
+  este defectă. Te rugăm să rezervi altă mașină.”
 - **Why:** Residents whose plans are affected need time to find another machine.
   Targeted notifications avoid unnecessary alerts.
-- **Example notification:** „Mașina de spălat {număr} din {încăpere} este defectă.
-  Te rugăm să rezervi altă mașină.”
+- **Rejected:** Broadcasting the change to all residents would send alerts to
+  people whose plans are unaffected.
 - **Evidence:** The owner explicitly confirmed the notification rule and requested
-  that it be recorded in the decision ledger.
-- **Confirmed:** 2026-11-23
+  that it be recorded in the decision ledger. See the
+  [fault notification implementation](../../backend/src/modules/notifications/laundry-notifications.js).
+- **Source:** user · confidence high
 
 ## D-010 · Cancel affected reservations and Live-queue entries when equipment is defective
 - **Status:** approved
+- **Date:** 2026-11-23
 - **Rule:** When a defect is confirmed, cancel upcoming reservations for the
   affected equipment with the reason “Echipament defect”. Keep them in
   reservation history. Remove affected entries from the active Live-queue and
   retain the reason they ended. A serious defect that requires immediate
   shutdown also ends the reservation in progress immediately.
 - **Why:** Residents can see why their reservations were cancelled and choose another machine.
+- **Rejected:** No rejected alternatives or reasons were recorded.
 - **Evidence:** The owner confirmed [Q-011](OPEN-QUESTIONS.md#q-011--what-happens-to-reservations-when-equipment-is-marked-defective). [GitHub issue #9](https://github.com/AlexBarac7/app-camin/issues/9) tracks implementation.
-- **Confirmed:** 2026-11-23
+- **Source:** user · confidence high
 
 ## Where to find other decisions
 
