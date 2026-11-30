@@ -103,7 +103,7 @@ Follow [the demonstration guide](../../RELEASE.md) with synthetic data. Use the 
 
 Confirm provider access and the worker setup during the authorized demonstration.
 
-Optional agent access can inspect Vercel deployments and logs through the [Vercel MCP server](https://vercel.com/docs/agent-resources/vercel-mcp/tools). Database inspection can use the [Supabase MCP server](https://supabase.com/docs/guides/ai-tools/mcp), scoped to the demonstration project in read only mode. Use the provider dashboard or release CLI for the manual process.
+Optional agent access can inspect Vercel deployments and logs through the [Vercel MCP server](https://vercel.com/docs/agent-resources/vercel-mcp/tools). Scope the [Supabase MCP server](https://supabase.com/docs/guides/ai-tools/mcp) to the demonstration project and use read only mode except for the initial migrations. The owner approved temporary write access on 2026-11-30 to apply the existing migration files with their checksums recorded, then verify the schema and restore read only mode. Use the provider dashboard or release CLI for the remaining manual process.
 
 During repository guidance reconciliation, link D-047 and the installed implementation skills from the root agent guide.
 
