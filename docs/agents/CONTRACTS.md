@@ -15,6 +15,7 @@
 - C-004 · Operator statistics · provided
 - C-005 · Laundry schedule and dated exceptions · provided
 - C-006 · Configurable laundry timing and suspension threshold · provided
+- C-007 · Application REST API · provided
 
 ## Provided
 
@@ -124,6 +125,21 @@
 - **Consumers:** frontend/src/AdminData.jsx; frontend/src/LaundryCalendar.jsx;
   backend/test-integration/reservations.integration.js.
 - **Evidence:** D-045.
+
+### C-007 · Application REST API
+- **Status:** approved
+- **Interface:** The Express backend provides the browser-facing HTTP API under
+  `/api`. It uses session cookies for protected operations, JSON for structured
+  data, multipart input and private JPEG responses for photos, and Server-Sent
+  Events for Live-queue snapshots. C-003 through C-006 define the specific
+  service-status, statistics, schedule and Reservation timing contracts.
+- **Documentation:** [API.md](../../API.md) lists the routes, access rules,
+  request and response formats, and examples.
+- **Consumers:** [React frontend](../../frontend/src) and
+  [backend integration suites](../../backend/test-integration).
+- **Evidence:** D-002 and [Express route composition](../../backend/src/app.js).
+  The owner approved documenting the implemented interface and registering it here.
+- **Confirmed:** 2026-11-30
 
 ## Consumed
 

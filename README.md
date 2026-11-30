@@ -104,6 +104,7 @@ python3 docs/agents/tools/ledger-lint.py
 ## Documentation
 
 - [Ghid de utilizare](http://localhost:5173/ghid-de-utilizare) — in-app help for residents and operators.
+- [REST API](API.md) — routes, permissions, and request and response examples.
 - [Local development](docs/DEVELOPMENT.md) — migrations, test accounts, SMTP, Web Push and photo storage.
 - [Architecture](docs/agents/ARCHITECTURE.md) — modules, data flow and permissions.
 - [Project brief](CONTEXT.md) · [Interview](INTERVIEW.md) · [Survey](SURVEY.md).

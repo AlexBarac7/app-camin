@@ -4,6 +4,23 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Document the implemented REST API
+
+**Tool** — Codex, prompted from chat. The work followed the repository's
+`/plan` and `/build` workflow.
+
+**What I asked** — Document the REST API as implemented and link the
+documentation from the contract register.
+
+**What I received** — [API.md](API.md) covers 63 HTTP operations with role
+requirements and request and response examples. The route inventory,
+examples, local API checks, backend tests, frontend build and ledger
+validation passed.
+
+**What I did with it** — I approved the documentation plan and the C-007
+entry, confirmed that `scrypt` meets the password hashing requirement, and
+asked to publish the documentation branch.
+
 ## 2026-11-30 · Make four laundry rules configurable
 
 **Model:** GPT-6 (Codex).
