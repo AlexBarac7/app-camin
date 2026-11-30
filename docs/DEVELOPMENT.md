@@ -88,16 +88,7 @@ Use fresh databases for reruns. The suites leave fixture data behind.
 
 ## Local resident access
 
-After the first successful startup, create the initial Admin with an email address
-and a password of 15–128 characters.
-
-```bash
-read -rsp "Admin password: " CAMIN_SETUP_PASSWORD
-export CAMIN_SETUP_PASSWORD
-echo
-docker compose exec -e CAMIN_SETUP_PASSWORD backend npm run admin:setup
-unset CAMIN_SETUP_PASSWORD
-```
+Create the initial Admin using the [README quick start](../README.md#first-run).
 
 For an existing account, use
 `docker compose exec backend npm run service-status:access -- grant`.
