@@ -1,5 +1,7 @@
 # Vercel deployment rationale
 
+The original pilot rationale below is retained for awareness only. D-048 supersedes its separate production environment and continuous worker assumptions for the university demonstration.
+
 ## Context
 
 The residence pilot needs a stable HTTPS address for sign in, Reservations, Live-queue, photo reports, invitations, and Web Push. The local server runs the API and job loops in one process. The pilot needs those jobs to run even when no browser is open.

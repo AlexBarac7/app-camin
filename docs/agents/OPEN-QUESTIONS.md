@@ -60,12 +60,8 @@
 - **Status:** answered
 - **Blocks:** Upstream synchronization, deployment, and release commands.
 - **Who answers:** Project owner
-- **Answer:** The GitHub remote and upstream are configured. Use Vercel Hobby
-  with a custom domain, isolated Supabase Free projects, Resend Free, and a
-  worker on an existing Linux Docker host. Rehearse with test data and start
-  production with a fresh database containing approved inventory. Release
-  manually from a verified commit with separate production authorization.
-- **Decision:** [D-047](DECISIONS.md#d-047--host-and-release-the-noncommercial-pilot-within-free-plans).
+- **Answer:** The GitHub remote is configured. For this university project use one Vercel Hobby demonstration project and one Supabase Free project with synthetic data. A worker can run during demonstrations for scheduled jobs. Deployment requires the owner's authorization.
+- **Decision:** [D-048](DECISIONS.md#d-048--use-one-university-demonstration-environment).
 - **Confirmed:** 2026-11-30
 
 ## Q-005 · Which business rules and users should the product support?

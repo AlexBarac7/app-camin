@@ -38,7 +38,7 @@
 - D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
 - D-046 · Apply versioned PostgreSQL migrations at local Compose startup
-- D-047 · Host and release the noncommercial pilot within free plans
+- D-048 · Use one university demonstration environment
 
 ---
 
@@ -165,25 +165,12 @@
 - **Source:** user · confidence high
 - **Confirmed:** 2026-11-30
 
-## D-047 · Host and release the noncommercial pilot within free plans
+## D-048 · Use one university demonstration environment
 - **Status:** approved
 - **Date:** 2026-11-30
-- **Rule:** Host the frontend and Express API on Vercel Hobby Services under
-  one custom HTTPS origin per environment. Use separate Supabase Free
-  PostgreSQL 17 and private Storage projects in Frankfurt for rehearsal and
-  production. Run the worker on an existing Linux Docker host and use
-  Resend Free SMTP. Rehearsal uses test data. Production starts with approved
-  inventory and explicit Admin setup. An authorized operator releases a
-  verified commit using the versioned runbook, applying migrations before
-  replacing the worker and promoting the Vercel deployment.
-- **Why:** The pilot needs timely background jobs, isolated verification and
-  a repeatable release without new recurring costs.
-- **Rejected:** The existing polling cadence needs a paid Render worker and
-  exceeds the monthly Neon Free compute allowance. An on demand worker suits
-  rehearsal but cannot cover unsupervised pilot reminders.
-- **Evidence:** The owner approved the [Vercel deployment spec](../specs/0001-vercel-deployment/index.md)
-  and the associated [Q-004](OPEN-QUESTIONS.md#q-004--what-is-the-repository-remote-and-release-process)
-  answer.
+- **Rule:** Run one noncommercial university demonstration using Vercel Hobby for the frontend and Express API, and one Supabase Free project for PostgreSQL and private photo storage. Use synthetic data. The Vercel provided HTTPS URL is sufficient. Run the existing worker manually when demonstrating scheduled work and notifications. The worker may be stopped outside demonstrations. Keep credentials private and preserve access checks. Use the existing free email provider for demonstrations when configured. Deployment still requires the owner's authorization.
+- **Why:** The owner clarified that this is a university project and will not serve real residents in production. A separate production environment, continuously running worker, and production recovery procedure are unnecessary for its demonstration.
+- **Evidence:** The owner approved the single demonstration environment proposal on 2026-11-30 and requested free, simple scheduled notifications where feasible. [Deployment spec](../specs/0001-vercel-deployment/index.md).
 - **Source:** user · confidence high
 - **Confirmed:** 2026-11-30
 

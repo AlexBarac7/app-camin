@@ -123,9 +123,8 @@ Do not print resolved Compose configuration: it contains the shell-supplied pass
 - Follow `docs/design/DESIGN.md` for existing UI and get approval for new product designs.
 
 ## 5. Release
-The default branch is `main`. The pilot scope calls for Vercel to host the frontend
-and API, with a separate worker service sharing managed PostgreSQL with the API.
-Service providers, production configuration, and the release process remain open in Q-004.
+The default branch is `main`. The university demonstration uses Vercel for the frontend and API, one Supabase
+project and a worker started for demonstrations. See D-048 and Q-004.
 Commits, merges, pushes, tags, releases, and deployments require the user's authorization.
 
 ## 6. Definition of done
