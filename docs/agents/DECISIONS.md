@@ -37,6 +37,7 @@
 - D-040 · Show residents their quota in the equipment calendar · [Laundry decisions](decisions/laundry-decisions.md)
 - D-043 · Let operators configure the laundry schedule and notify residents of changes · [Laundry decisions](decisions/laundry-decisions.md)
 - D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
+- D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
 
 ---
 

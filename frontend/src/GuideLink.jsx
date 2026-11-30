@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 export const guidePath = '/ghid-de-utilizare';
 const portalRoutes = new Set([
-  '/resurse', '/cont', '/notificari', '/sesizari', '/admin/sesizari',
+  '/resurse', '/cont', '/notificari', '/sesizari', '/admin/sesizari', '/admin/rezervari',
   '/spalatorie/1', '/spalatorie/2', '/spalatorie/uscatorie',
 ]);
 

@@ -12,6 +12,7 @@ test('reservation rules use the residence schedule and five-minute grid', async 
     const schedule = new Date(day).getUTCDay() === 6 ? null : {
       opens: Date.parse(day + 'T08:00:00+02:00'), closes: Date.parse(day + 'T20:00:00+02:00'),
       maximumCycleMinutes: type === 'washer' ? 180 : 240,
+      handoverMinutes: 10,
     };
     return reservationWindow(start, end, schedule, new Date(now));
   };

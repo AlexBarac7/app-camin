@@ -19,7 +19,8 @@ export const notificationDeliveryJoins = `
 export const notificationDeliveryTiming = `
   COALESCE(offer.expires_at, queue.expires_at, CASE notice.kind
     WHEN 'reservation-reminder' THEN reservation.starts_at
-    WHEN 'reservation-start' THEN LEAST(reservation.starts_at + interval '10 minutes', reservation.use_ends_at)
+    WHEN 'reservation-start' THEN LEAST(
+      reservation.starts_at + make_interval(mins => reservation.confirmation_minutes), reservation.use_ends_at)
     WHEN 'reservation-end-reminder' THEN reservation.use_ends_at
   END) AS expires_at,
   COALESCE(offer.status, queue.status,

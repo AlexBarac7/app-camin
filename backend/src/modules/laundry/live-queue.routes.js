@@ -15,7 +15,7 @@ async function queueSnapshot(database, machineId, userId) {
        WHERE earlier.machine_id = machine.id AND earlier.ended_at IS NULL AND earlier.id < entry.id) AS ahead,
       offer.id AS offer_id, offer.immediate, offer.starts_at, offer.ends_at, offer.expires_at,
       md5(concat_ws('|',
-        schedule.revision,
+        schedule.revision, policy.handover_minutes,
         (SELECT string_agg(concat_ws(',', id, starts_at, use_ends_at, ends_at,
           CASE WHEN user_id = $2 THEN confirmed_at END, CASE WHEN user_id = $2 THEN attendance_excused_at END), '|' ORDER BY id)
          FROM laundry_reservations WHERE machine_id = machine.id AND cancelled_at IS NULL
@@ -30,6 +30,7 @@ async function queueSnapshot(database, machineId, userId) {
       statement_timestamp() AS now
     FROM laundry_machines machine
     CROSS JOIN laundry_schedule_for((statement_timestamp() AT TIME ZONE $3)::date) schedule
+    CROSS JOIN laundry_attendance_policy policy
     LEFT JOIN laundry_queue_entries entry ON entry.user_id = $2 AND entry.ended_at IS NULL
     LEFT JOIN laundry_queue_offers offer ON offer.entry_id = entry.id AND offer.status = 'pending'
       AND offer.expires_at > statement_timestamp() AND offer.machine_id = machine.id

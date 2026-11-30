@@ -23,6 +23,7 @@
 - PATTERN-015 · Serialize credential changes and session creation on the account row · candidate
 - PATTERN-019 · Deduplicate publication retries by author and request ID · candidate
 - PATTERN-021 · Serialize shared schedule edits with equipment bookings · candidate
+- PATTERN-023 · Store the timing in effect when a Reservation or offer is created · candidate
 
 ### [Laundry patterns](patterns/laundry-patterns.md)
 - PATTERN-016 · Rebuild the live queue view from committed state · candidate
@@ -170,3 +171,13 @@
   intervals. Existing booking and offer writers already lock their equipment.
   Roll back the edit and any notices if it creates a new interval conflict.
 - **Example:** backend/src/modules/admin/laundry-schedule.js.
+
+## PATTERN-023 · Store the timing in effect when a Reservation or offer is created
+- **Status:** candidate
+- **How:** When a policy edit must preserve an issued deadline or interval,
+  persist the values needed to enforce it alongside the record. Have both
+  request handlers and workers read those stored values. Use the latest
+  policy for new records.
+- **Example:** backend/migrations/032_configurable_laundry_timing.sql;
+  backend/src/modules/laundry/reservation-attendance.js;
+  backend/src/modules/laundry/live-queue.js.

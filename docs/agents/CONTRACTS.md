@@ -14,6 +14,7 @@
 - C-003 · Admin service status and internal readiness · provided
 - C-004 · Operator statistics · provided
 - C-005 · Laundry schedule and dated exceptions · provided
+- C-006 · Configurable laundry timing and suspension threshold · provided
 
 ## Provided
 
@@ -102,6 +103,27 @@
   frontend/src/LaundryCalendar.jsx; backend/test-integration/reservations.integration.js.
 - **Evidence:** The owner approved the configurable schedule and conflict plan in D-042.
 - **Confirmed:** 2026-11-29
+
+### C-006 · Configurable laundry timing and suspension threshold
+- **Status:** approved
+- **Interface:** Admin and Administrator can GET or PUT
+  `/api/admin/reservation-timing-policy`. Both use the integer fields
+  `confirmationMinutes`, `strikeThreshold`, `handoverMinutes` and
+  `queueOfferMinutes`. The ranges are defined in D-045. An invalid update
+  returns 400 and a successful update returns 204. Requests without a
+  current session return 401. Residents receive 403.
+- **Notifications:** When a PUT changes values, save the rules and enqueue
+  one policy notice per resident in the same transaction. Each notice lists
+  the changed values and uses the delivery rules in D-044. Identical PUTs
+  enqueue no notices.
+- **Calendar:** In addition to C-005, returns `handoverMinutes` for new
+  Reservations. The Reservation's own `confirmBy`, when present, uses its
+  stored confirmation window. The existing Live-queue refresh version also
+  reflects changes to the current handover. Offers retain their issued
+  `expiresAt`.
+- **Consumers:** frontend/src/AdminData.jsx; frontend/src/LaundryCalendar.jsx;
+  backend/test-integration/reservations.integration.js.
+- **Evidence:** D-045.
 
 ## Consumed
 

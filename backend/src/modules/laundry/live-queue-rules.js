@@ -1,9 +1,12 @@
-import { closingExtensionMinutes, handoverTime } from './reservation-rules.js';
+import { closingExtensionMinutes } from './reservation-rules.js';
 
 const minute = 60_000;
-const offerTime = 5 * minute;
-export function fitQueueOffer({ start, end }, minutes, maximum, now, closes) {
+export function fitQueueOffer({ start, end }, minutes, now, {
+  maximumCycleMinutes: maximum, closes, handoverMinutes, queueOfferMinutes,
+}) {
   const duration = minutes * minute;
+  const handoverTime = handoverMinutes * minute;
+  const offerTime = queueOfferMinutes * minute;
   if (minutes <= maximum) {
     const limit = Math.min(end, closes - 1);
     const latestStart = limit - duration - handoverTime;

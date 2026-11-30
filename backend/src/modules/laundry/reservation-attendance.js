@@ -1,7 +1,6 @@
 import { notifyStrikeCorrection } from '../notifications/laundry-notifications.js';
 
 const minute = 60_000;
-const suspensionThreshold = 3;
 const activeStrikeRows = now => `
   FROM laundry_strikes strike CROSS JOIN laundry_attendance_policy policy
   WHERE strike.user_id = $1 AND strike.corrected_at IS NULL AND strike.suspension_id IS NULL
@@ -10,16 +9,15 @@ const activeSuspensionEnd = `
   SELECT ends_at FROM laundry_suspensions
   WHERE user_id = $1 AND lifted_at IS NULL AND ends_at > statement_timestamp()
   ORDER BY ends_at DESC LIMIT 1`;
-export const attendanceMinutes = 10;
 export const maxStrikeWindowDays = 365_000;
 export const maxSuspensionHours = maxStrikeWindowDays * 24;
 export const noShowCancellationReason = 'Neprezentare';
 export const suspensionCancellationReason = 'Suspendare pentru neprezentare';
-export const confirmationDeadline = reservation => new Date(+reservation.starts_at + attendanceMinutes * minute);
+export const confirmationDeadline = reservation => new Date(+reservation.starts_at + reservation.confirmation_minutes * minute);
 
 export function attendanceState(reservation, now) {
   if (!reservation.attendance_tracked || reservation.cancelled_at || reservation.attendance_excused_at ||
-      reservation.use_ends_at - reservation.starts_at < attendanceMinutes * minute) return 'exempt';
+      reservation.use_ends_at - reservation.starts_at < reservation.confirmation_minutes * minute) return 'exempt';
   if (reservation.confirmed_at) return 'confirmed';
   if (now < reservation.starts_at) return 'upcoming';
   return now < confirmationDeadline(reservation) ? 'pending' : 'expired';
@@ -30,15 +28,16 @@ export async function activeSuspension(client, userId, { lock = false } = {}) {
   const { rows: [row] } = await client.query(activeSuspensionEnd, [userId]);
   return row ? {
     until: row.ends_at,
-    reason: 'Trei strike-uri pentru neprezentare.',
+    reason: 'Limita de strike-uri pentru neprezentare a fost atinsă.',
   } : null;
 }
 
 export async function residentStrikeProgress(client, userId) {
-  const { rows: [{ active, suspendedUntil }] } = await client.query(`
+  const { rows: [{ active, suspendedUntil, strike_threshold }] } = await client.query(`
     SELECT (SELECT count(*)::integer ${activeStrikeRows('statement_timestamp()')}) AS active,
-           (${activeSuspensionEnd}) AS "suspendedUntil"`, [userId]);
-  return { active, remaining: suspendedUntil ? 0 : Math.max(0, suspensionThreshold - active), suspendedUntil };
+           (${activeSuspensionEnd}) AS "suspendedUntil", strike_threshold
+    FROM laundry_attendance_policy`, [userId]);
+  return { active, remaining: suspendedUntil ? 0 : Math.max(1, strike_threshold - active), suspendedUntil };
 }
 
 const suspensionDate = new Intl.DateTimeFormat('ro-RO', {
@@ -62,10 +61,10 @@ export async function excuseExpiredInspectionAttendance(client, machine, now) {
     UPDATE laundry_reservations SET attendance_excused_at = $3
     WHERE machine_id = $1 AND id <> $2 AND attendance_tracked
       AND cancelled_at IS NULL AND confirmed_at IS NULL AND attendance_excused_at IS NULL
-      AND use_ends_at >= starts_at + $5::integer * interval '1 minute'
-      AND starts_at > $4::timestamptz - $5::integer * interval '1 minute'
-      AND starts_at <= $3::timestamptz - $5::integer * interval '1 minute'`,
-  [machine.id, machine.inspection_reservation_id, now, machine.inspection_started_at, attendanceMinutes]);
+      AND use_ends_at >= starts_at + make_interval(mins => confirmation_minutes)
+      AND starts_at > $4::timestamptz - make_interval(mins => confirmation_minutes)
+      AND starts_at <= $3::timestamptz - make_interval(mins => confirmation_minutes)`,
+  [machine.id, machine.inspection_reservation_id, now, machine.inspection_started_at]);
 }
 
 export async function confirmAttendance(client, machine, reservation, now) {
@@ -89,17 +88,21 @@ export async function issueStrike(client, reservation, deadline) {
   if (!rowCount) return null;
   if (alreadySuspended) return { suspended: true, remaining: 0 };
   const { rows: [{ now }] } = await client.query('SELECT clock_timestamp() AS now');
-  const { rows: strikes } = await client.query(`
-    SELECT strike.reservation_id, policy.suspension_hours ${activeStrikeRows('$2::timestamptz')}
-    ORDER BY strike.issued_at, strike.reservation_id LIMIT $3`, [userId, now, suspensionThreshold]);
-  if (strikes.length < suspensionThreshold) return { remaining: suspensionThreshold - strikes.length };
+  // A lower threshold takes effect on this strike. Include it in the resulting suspension.
+  const { rows: [policy] } = await client.query(`
+    SELECT strike_threshold, suspension_hours, ARRAY(
+      SELECT strike.reservation_id ${activeStrikeRows('$2::timestamptz')}
+      ORDER BY (strike.reservation_id = $3) DESC, strike.issued_at, strike.reservation_id
+      LIMIT settings.strike_threshold
+    ) AS strikes FROM laundry_attendance_policy settings`, [userId, now, reservation.id]);
+  if (policy.strikes.length < policy.strike_threshold) return { remaining: policy.strike_threshold - policy.strikes.length };
 
   const { rows: [suspension] } = await client.query(`
     INSERT INTO laundry_suspensions (user_id, starts_at, ends_at)
     VALUES ($1, $2, $2::timestamptz + $3::integer * interval '1 hour') RETURNING id, ends_at`,
-  [userId, now, strikes[0].suspension_hours]);
+  [userId, now, policy.suspension_hours]);
   await client.query('UPDATE laundry_strikes SET suspension_id = $1 WHERE reservation_id = ANY($2::bigint[])',
-    [suspension.id, strikes.map(strike => strike.reservation_id)]);
+    [suspension.id, policy.strikes]);
   await client.query(`
     UPDATE laundry_reservations SET cancelled_at = $2, cancellation_reason = $3
     WHERE user_id = $1 AND starts_at > $2 AND starts_at < $4 AND cancelled_at IS NULL`,

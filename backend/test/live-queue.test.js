@@ -8,9 +8,10 @@ test('Live-queue only offers cycles that fit with handover', async () => {
   const { fitQueueOffer } = await import('../src/modules/laundry/live-queue-rules.js');
   const now = at('15:10');
   const gap = { start: now, end: at('16:00') };
-  assert.equal(fitQueueOffer(gap, 45, 180, now, closes), null);
-  assert.equal(fitQueueOffer(gap, 40, 180, now, closes), null);
-  assert.deepEqual(fitQueueOffer(gap, 35, 180, now, closes), {
+  const schedule = { maximumCycleMinutes: 180, closes, handoverMinutes: 10, queueOfferMinutes: 5 };
+  assert.equal(fitQueueOffer(gap, 45, now, schedule), null);
+  assert.equal(fitQueueOffer(gap, 40, now, schedule), null);
+  assert.deepEqual(fitQueueOffer(gap, 35, now, schedule), {
     immediate: true, startsAt: now, endsAt: at('16:00'), expiresAt: at('15:15'),
   });
 });
@@ -18,11 +19,12 @@ test('Live-queue only offers cycles that fit with handover', async () => {
 test('Live-queue distinguishes a future opening and the closing exception', async () => {
   const { fitQueueOffer } = await import('../src/modules/laundry/live-queue-rules.js');
   const now = at('14:00');
-  assert.deepEqual(fitQueueOffer({ start: at('17:00'), end: at('18:00') }, 50, 180, now, closes), {
+  const schedule = { maximumCycleMinutes: 180, closes, handoverMinutes: 10, queueOfferMinutes: 5 };
+  assert.deepEqual(fitQueueOffer({ start: at('17:00'), end: at('18:00') }, 50, now, schedule), {
     immediate: false, startsAt: at('17:00'), endsAt: at('18:00'), expiresAt: at('14:05'),
   });
-  assert.equal(fitQueueOffer({ start: at('15:45'), end: closes }, 255, 180, now, closes), null);
-  assert.deepEqual(fitQueueOffer({ start: at('15:45'), end: closes }, 255, 240, now, closes), {
+  assert.equal(fitQueueOffer({ start: at('15:45'), end: closes }, 255, now, schedule), null);
+  assert.deepEqual(fitQueueOffer({ start: at('15:45'), end: closes }, 255, now, { ...schedule, maximumCycleMinutes: 240 }), {
     immediate: false, startsAt: at('15:45'), endsAt: closes, expiresAt: at('14:05'),
   });
 });

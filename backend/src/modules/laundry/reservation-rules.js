@@ -7,7 +7,6 @@ const localClock = new Intl.DateTimeFormat('sv-SE', {
 });
 const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: residenceZone, dateStyle: 'short' });
 const minute = 60_000;
-export const handoverTime = 10 * minute;
 export const closingExtensionMinutes = 15;
 
 export function effectiveDay(instant) {
@@ -45,7 +44,7 @@ export function reservationWindow(startValue, endValue, schedule, now) {
   if (day + 'T' + starts > horizon.toISOString().slice(0, 19)) return null;
 
   const atClosing = +end === schedule.closes;
-  const useEnd = new Date(+end - (atClosing ? 0 : handoverTime));
+  const useEnd = new Date(+end - (atClosing ? 0 : schedule.handoverMinutes * minute));
   const maxMinutes = schedule.maximumCycleMinutes + (atClosing ? closingExtensionMinutes : 0);
   return useEnd > start && useEnd - start <= maxMinutes * minute ? useEnd : null;
 }
@@ -55,7 +54,7 @@ export function reservationUsageEnds(startValue, schedule, now) {
   if (!start || start < now || !schedule || schedule.opens === null) return [];
   const usageEnds = new Set();
   const maxBlock = Math.min((schedule.closes - start) / minute,
-    schedule.maximumCycleMinutes + Math.max(handoverTime / minute, closingExtensionMinutes));
+    schedule.maximumCycleMinutes + Math.max(schedule.handoverMinutes, closingExtensionMinutes));
   for (let offset = 5; offset <= maxBlock; offset += 5) {
     const end = new Date(+start + offset * minute).toISOString();
     const useEnd = reservationWindow(startValue, end, schedule, now);

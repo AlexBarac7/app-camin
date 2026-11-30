@@ -2,7 +2,6 @@ import { transaction } from '../../db.js';
 import { notifyQueueTurn, notifyReservation, notifyStrike } from '../notifications/laundry-notifications.js';
 import { fitQueueOffer, queueOpenings } from './live-queue-rules.js';
 import { currentSchedule, fitsSchedule } from './schedule.js';
-import { handoverTime } from './reservation-rules.js';
 import { reservationLimitConflict } from './reservation-limits.js';
 import {
   activeSuspension, attendanceState, confirmationDeadline, equipmentAllowsAttendance,
@@ -44,7 +43,7 @@ async function advanceAttendance(client, machine, now, testAccounts) {
     FROM laundry_reservations reservation
     WHERE machine_id = $1 AND attendance_tracked AND confirmed_at IS NULL AND attendance_excused_at IS NULL
       AND cancelled_at IS NULL AND starts_at <= $2::timestamptz + interval '10 minutes'
-      AND (use_ends_at > $2 OR use_ends_at - starts_at >= interval '10 minutes')
+      AND (use_ends_at > $2 OR use_ends_at - starts_at >= make_interval(mins => confirmation_minutes))
     ORDER BY user_id, starts_at, id`, [machine.id, now]);
 
   for (const reservation of rows) {
@@ -72,7 +71,7 @@ async function advanceAttendance(client, machine, now, testAccounts) {
     } else if (usable && reservation.starts_at <= now && !reservation.notified) {
       await notifyReservation(client, machine, reservation, 'reservation-start',
         state === 'pending'
-          ? 'Rezervarea ta a început. Confirmă începerea în 10 minute.'
+          ? `Rezervarea ta a început. Confirmă începerea în ${reservation.confirmation_minutes} ${reservation.confirmation_minutes === 1 ? 'minut' : 'minute'}.`
           : 'Rezervarea ta a început.', now);
     }
   }
@@ -96,7 +95,8 @@ async function releaseSuspendedHolds(client, machineId, now) {
 
 export async function advanceQueue(client, machine, now) {
   await releaseSuspendedHolds(client, machine.id, now);
-  const { day, open, closes, maximumCycleMinutes } = await currentSchedule(client, machine.type, now);
+  const schedule = await currentSchedule(client, machine.type, now);
+  const { day, open, closes, handoverMinutes } = schedule;
   const closedForDay = closes === null || +now >= closes;
   await client.query(`
     WITH expired AS (
@@ -143,16 +143,17 @@ export async function advanceQueue(client, machine, now) {
 
   for (const entry of waiting) {
     const offer = queueOpenings(blocks, releases, +now, closes)
-      .map(gap => fitQueueOffer(gap, entry.duration_minutes, maximumCycleMinutes, +now, closes))
+      .map(gap => fitQueueOffer(gap, entry.duration_minutes, +now, schedule))
       .find(Boolean);
     if (!offer) continue;
     const notificationId = await notifyQueueTurn(client, machine, entry.user_id, offer.immediate, now);
     const startsAt = new Date(offer.startsAt);
     const endsAt = new Date(offer.endsAt);
     await client.query(`
-      INSERT INTO laundry_queue_offers (entry_id, machine_id, notification_id, starts_at, ends_at, expires_at, immediate)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [entry.id, machine.id, notificationId, startsAt, endsAt, new Date(offer.expiresAt), offer.immediate]);
+      INSERT INTO laundry_queue_offers
+        (entry_id, machine_id, notification_id, starts_at, ends_at, expires_at, immediate, handover_minutes)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [entry.id, machine.id, notificationId, startsAt, endsAt, new Date(offer.expiresAt), offer.immediate, handoverMinutes]);
     blocks.push({ starts_at: startsAt, ends_at: endsAt });
   }
 }
@@ -198,17 +199,19 @@ export async function answerQueueOffer(client, machine, offerId, userId, action,
   const startsAt = offer.immediate ? acceptedAt : offer.starts_at;
   const useEndsAt = new Date(+startsAt + offer.duration_minutes * 60_000);
   const schedule = await currentSchedule(client, machine.type, acceptedAt);
-  const endsAt = +useEndsAt === schedule.closes ? useEndsAt : new Date(+useEndsAt + handoverTime);
+  const endsAt = +useEndsAt === schedule.closes ? useEndsAt : new Date(+useEndsAt + offer.handover_minutes * 60_000);
   if (endsAt > offer.ends_at || !fitsSchedule(schedule, startsAt, useEndsAt, endsAt)) return [409];
   const conflict = await reservationLimitConflict(client, userId, machine, startsAt, useEndsAt, endsAt);
   if (conflict) return conflict;
   const { rows: [reservation] } = await client.query(`
-    INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmed_at)
-    SELECT $1::integer, $2::bigint, $3::timestamptz, $4::timestamptz, $5::timestamptz, $6::boolean, $7::timestamptz
+    INSERT INTO laundry_reservations
+      (machine_id, user_id, starts_at, use_ends_at, ends_at, attendance_tracked, confirmed_at, confirmation_minutes, handover_minutes)
+    SELECT $1::integer, $2::bigint, $3::timestamptz, $4::timestamptz, $5::timestamptz, $6::boolean, $7::timestamptz, $8::integer, $9::integer
     WHERE NOT EXISTS (SELECT 1 FROM laundry_reservations
       WHERE machine_id = $1 AND cancelled_at IS NULL AND starts_at < $5 AND ends_at > $3)
     RETURNING id`,
-  [machine.id, userId, startsAt, useEndsAt, endsAt, !offer.immediate, offer.immediate ? acceptedAt : null]);
+  [machine.id, userId, startsAt, useEndsAt, endsAt, !offer.immediate, offer.immediate ? acceptedAt : null,
+    schedule.confirmationMinutes, offer.handover_minutes]);
   if (!reservation) {
     await withdrawQueueOffers(client, machine.id, offer.entry_id);
     return [409];
@@ -228,8 +231,8 @@ export async function advanceWaitingQueues(database, testAccounts = false) {
     SELECT reservation.machine_id FROM laundry_reservations reservation
     WHERE attendance_tracked AND confirmed_at IS NULL AND attendance_excused_at IS NULL AND cancelled_at IS NULL
       AND starts_at <= statement_timestamp() + interval '10 minutes'
-      AND (use_ends_at - starts_at >= interval '10 minutes' AND
-           starts_at <= statement_timestamp() - interval '10 minutes'
+      AND (use_ends_at - starts_at >= make_interval(mins => confirmation_minutes) AND
+           starts_at <= statement_timestamp() - make_interval(mins => confirmation_minutes)
         OR use_ends_at > statement_timestamp() AND NOT EXISTS (
           SELECT 1 FROM laundry_notifications notice WHERE notice.reservation_id = reservation.id
             AND notice.kind = CASE WHEN starts_at > statement_timestamp()
