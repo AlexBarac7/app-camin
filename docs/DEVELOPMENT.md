@@ -44,6 +44,13 @@ The script supplies the saved credentials to Docker Compose in the process
 environment. Keep ports and database identifiers in `.env`. After rotating
 a credential, configure the local backend with it and run `save` again.
 
+The script also saves configured photo storage settings. If the backend was
+recreated without its photo credentials and the local `photo-store` container
+still has them, run `python3 scripts/local-compose.py save --recover-photos`
+to recover the credentials and bucket from that container, even if it is stopped.
+With both photo keys saved, `python3 scripts/local-compose.py up` automatically
+enables the `photos` profile.
+
 ## PostgreSQL migrations
 
 Use numbered files in [`backend/migrations`](../backend/migrations). The runner
@@ -144,7 +151,8 @@ closed opens its notice. Alert behavior is described in the in-app guide.
 ## Local photo storage
 
 The optional `photos` profile starts SeaweedFS on the Compose network.
-Provide shell credentials to enable report and announcement uploads.
+For manual Compose startup, provide shell credentials to enable report and
+announcement uploads.
 
 ```bash
 read -rsp "Photo storage access key: " PHOTO_S3_ACCESS_KEY
