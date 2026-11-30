@@ -44,12 +44,12 @@ export async function dispatchNotificationEmails(database, send) {
   }));
 }
 
-export function startNotificationEmails(database, send) {
+export function startNotificationEmails(database, send, onSuccess = () => {}) {
   if (!send) return async () => {};
   let current;
   const timer = setInterval(() => {
     if (current) return;
-    current = dispatchNotificationEmails(database, send).catch(() => {
+    current = dispatchNotificationEmails(database, send).then(() => onSuccess()).catch(() => {
       console.error('Could not process pending laundry notification emails.');
     }).finally(() => { current = null; });
   }, 2000);

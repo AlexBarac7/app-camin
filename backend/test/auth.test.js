@@ -57,3 +57,14 @@ test('password reset validates requests and accepts valid addresses generically'
   const invalid = await post('reset-password', { token: newToken(), password: 'x'.repeat(128) });
   assert.deepEqual(await invalid.json(), { code: 'invalid_password_reset' });
 });
+
+test('production session cookie is explicitly secure on logout', async t => {
+  const server = createApp({ query: async () => ({ rows: [] }) }, ['http://localhost:5173'], undefined, undefined,
+    { secureCookies: true }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/logout', {
+    method: 'POST', headers: { origin: 'http://localhost:5173' },
+  });
+  assert.match(response.headers.get('set-cookie'), /; Secure(?:;|$)/);
+});

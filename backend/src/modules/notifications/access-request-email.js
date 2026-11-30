@@ -33,12 +33,12 @@ export async function dispatchAccessRequestEmails(database, testAccounts, send) 
   }));
 }
 
-export function startAccessRequestEmails(database, testAccounts, send) {
+export function startAccessRequestEmails(database, testAccounts, send, onSuccess = () => {}) {
   if (!send) return async () => {};
   let current;
   const timer = setInterval(() => {
     if (current) return;
-    current = dispatchAccessRequestEmails(database, testAccounts, send).catch(() => {
+    current = dispatchAccessRequestEmails(database, testAccounts, send).then(() => onSuccess()).catch(() => {
       console.error('Could not process pending access request emails.');
     }).finally(() => { current = null; });
   }, 2000);

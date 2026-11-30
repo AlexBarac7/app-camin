@@ -5,17 +5,20 @@ import { healthRoutes } from './modules/health/health.routes.js';
 import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 import { authRoutes, requireSession } from './modules/auth/auth.routes.js';
 import { reportRoutes } from './modules/laundry/reports.routes.js';
+import { photoUploadRoutes } from './modules/laundry/photo-uploads.js';
 
 import { laundryAvailability, reservationRoutes } from './modules/laundry/reservations.routes.js';
 
 export function createApp(database, appOrigins, pushPublicKey, photos, {
   appOrigin = 'http://localhost:5173', testAccounts = false, sendInvitation, sendPasswordReset, sendAccessRejection,
+  secureCookies = false, staging,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.testAccounts = testAccounts;
-  app.use('/api/auth', authRoutes(database, appOrigins, { appOrigin, sendPasswordReset }));
-  app.use('/api/notifications', notificationRoutes(database, appOrigins, pushPublicKey, photos));
+  app.use('/api/auth', authRoutes(database, appOrigins, { appOrigin, sendPasswordReset, secureCookies }));
+  app.use('/api/notifications', notificationRoutes(database, appOrigins, pushPublicKey, photos, staging));
+  app.use('/api/photo-uploads', photoUploadRoutes(database, appOrigins, staging));
   app.get('/api/laundry-machines', requireSession(database), async (req, res) => {
     const withAvailability = req.query.availability === '1';
     const rows = withAvailability ? await laundryAvailability(database)
@@ -34,7 +37,7 @@ export function createApp(database, appOrigins, pushPublicKey, photos, {
     })));
   });
   app.use('/api', conditionRoutes(database, appOrigins));
-  app.use('/api/laundry-reports', reportRoutes(database, appOrigins, photos));
+  app.use('/api/laundry-reports', reportRoutes(database, appOrigins, photos, staging));
   app.use('/api/laundry-machines', reservationRoutes(database, appOrigins));
   app.use('/api/admin', adminRoutes(database, appOrigins, appOrigin, { sendInvitation, sendAccessRejection }));
   app.use('/api', healthRoutes(database));

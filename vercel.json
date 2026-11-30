@@ -1,0 +1,11 @@
+{
+  "services": {
+    "frontend": { "root": "frontend/", "framework": "vite" },
+    "api": { "root": "backend/", "framework": "express", "entrypoint": "src/vercel.js" }
+  },
+  "rewrites": [
+    { "source": "/api", "destination": { "service": "api" } },
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}

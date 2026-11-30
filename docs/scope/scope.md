@@ -47,6 +47,8 @@ Host the pilot frontend and API on Vercel. A separate worker handles scheduled l
 
 **Done when:** After an authorized release, a resident can sign in and make a Reservation over HTTPS, the Live-queue updates in the browser, and the worker processes a scheduled job and delivers its notification. You can repeat the release using the agreed process.
 
+Code in [backend](../../backend/src/), [frontend](../../frontend/src/), [Vercel configuration](../../vercel.json) and [worker configuration](../../compose.worker.yaml).
+
 - [x] Design it (spec): [0001 Vercel deployment](../specs/0001-vercel-deployment/index.md)
 - [ ] Build it: `/develop Vercel deployment`
   - [ ] Verify a Reservation, Live-queue updates and scheduled delivery in the isolated rehearsal (AC-1, AC-2, AC-3).

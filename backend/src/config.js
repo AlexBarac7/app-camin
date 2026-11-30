@@ -1,4 +1,5 @@
 import { invitationEmail } from './modules/auth/credentials.js';
+import { readFileSync } from 'node:fs';
 
 function required(env, name) {
   if (!env[name]?.trim()) throw new Error(`Missing required environment variable: ${name}`);
@@ -14,12 +15,15 @@ function port(env, name) {
 }
 
 export function loadDatabaseConfig(env = process.env) {
+  const caPath = env.NODE_ENV === 'production' ? required(env, 'PGSSLROOTCERT') : env.PGSSLROOTCERT;
+  const ca = caPath && (caPath.includes('-----BEGIN CERTIFICATE-----') ? caPath : readFileSync(caPath, 'utf8'));
   return {
     host: required(env, 'PGHOST'),
     port: port(env, 'PGPORT'),
     database: required(env, 'PGDATABASE'),
     user: required(env, 'PGUSER'),
     password: required(env, 'PGPASSWORD'),
+    ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
   };
 }
 
@@ -41,8 +45,12 @@ function authMailConfig(env) {
   };
 }
 
-export function loadConfig(env = process.env) {
-  const push = ['VAPID_SUBJECT', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].some(name => env[name])
+export function loadConfig(env = process.env, { role = 'local' } = {}) {
+  if (env.APP_RELEASE_SHA && !/^[0-9a-f]{40}$/i.test(env.APP_RELEASE_SHA)) {
+    throw new Error('Invalid APP_RELEASE_SHA.');
+  }
+  const push = role === 'api' ? (env.VAPID_PUBLIC_KEY ? { publicKey: env.VAPID_PUBLIC_KEY } : undefined)
+    : ['VAPID_SUBJECT', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].some(name => env[name])
     ? {
       subject: required(env, 'VAPID_SUBJECT'),
       publicKey: required(env, 'VAPID_PUBLIC_KEY'),
@@ -56,11 +64,26 @@ export function loadConfig(env = process.env) {
     accessKeyId: required(env, 'PHOTO_S3_ACCESS_KEY'),
     secretAccessKey: required(env, 'PHOTO_S3_SECRET_KEY'),
   } : undefined;
+  if (photos && env.NODE_ENV === 'production') {
+    let protocol;
+    try { protocol = new URL(photos.endpoint).protocol; } catch { /* Report no configured value. */ }
+    if (protocol !== 'https:') throw new Error('Hosted photo storage requires HTTPS.');
+  }
+  const staging = env.PHOTO_STAGING_BUCKET ? {
+    bucket: required(env, 'PHOTO_STAGING_BUCKET'),
+    ...(role === 'worker' ? {} : {
+      url: required(env, 'SUPABASE_URL'), secretKey: required(env, 'SUPABASE_STORAGE_SECRET_KEY'),
+    }),
+  } : undefined;
+  if (staging && !photos) throw new Error('Photo storage credentials are required for staging.');
+  if (staging && staging.bucket === photos.bucket) throw new Error('Staging and processed photo buckets must be separate.');
   return {
-    port: port(env, 'PORT'),
-    database: loadDatabaseConfig(env),
+    releaseSha: env.APP_RELEASE_SHA || undefined,
+    port: role === 'local' ? port(env, 'PORT') : undefined,
+    database: { ...loadDatabaseConfig(env), ...(role === 'api' ? { max: 2 } : {}) },
     push,
     photos,
+    staging,
     authMail: authMailConfig(env),
     internalReadinessPort: env.INTERNAL_READINESS_PORT === undefined
       ? undefined : port(env, 'INTERNAL_READINESS_PORT'),

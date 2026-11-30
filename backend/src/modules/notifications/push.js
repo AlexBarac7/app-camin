@@ -92,14 +92,14 @@ export async function dispatchPushDeliveries(database, send) {
   }));
 }
 
-export function startPushDelivery(database, vapidDetails) {
+export function startPushDelivery(database, vapidDetails, onSuccess = () => {}) {
   if (!vapidDetails) return async () => {};
   const send = (subscription, payload, options) =>
     sendNotification(subscription, payload, { ...options, vapidDetails });
   let current;
   const timer = setInterval(() => {
     if (current) return;
-    current = dispatchPushDeliveries(database, send).catch(() => {
+    current = dispatchPushDeliveries(database, send).then(() => onSuccess()).catch(() => {
       console.error('Could not process pending Web Push deliveries.');
     }).finally(() => { current = null; });
   }, 2000);

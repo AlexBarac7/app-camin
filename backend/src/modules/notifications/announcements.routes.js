@@ -3,7 +3,8 @@ import { json, Router } from 'express';
 import multer from 'multer';
 import { transaction } from '../../db.js';
 import { operatorAccountsSql, roleQueryValues } from '../auth/account-roles.js';
-import { photoByteLimit, resizeReportPhoto } from '../laundry/report-photos.js';
+import { photoByteLimit, resizeReportPhoto, sendReportPhoto } from '../laundry/report-photos.js';
+import { lockPhotoGrants, PhotoUploadError, prepareGrantPhoto, validGrantIds } from '../laundry/photo-uploads.js';
 import { notificationDeliveryJobs } from './notification-delivery.js';
 
 export const announcementTitle = 'Notificare de la Administrator';
@@ -27,7 +28,7 @@ async function findPublication(database, userId, requestId) {
   return row;
 }
 
-async function publish(database, { userId, requestId, message, photoKeys, testAccounts }) {
+async function publish(database, { userId, requestId, message, photoKeys, grantIds = [], testAccounts }) {
   return transaction(database, async client => {
     const { rows: [announcement] } = await client.query(`
       INSERT INTO admin_announcements (author_id, request_id, message)
@@ -35,7 +36,16 @@ async function publish(database, { userId, requestId, message, photoKeys, testAc
       RETURNING id, created_at`, [userId, requestId, message]);
     if (announcement) {
       const { id, created_at: createdAt } = announcement;
-      if (photoKeys.length) await client.query(`
+      if (grantIds.length) {
+        await lockPhotoGrants(client, grantIds, userId, 'announcement');
+        for (let index = 0; index < grantIds.length; index++) {
+          const { rows: [photo] } = await client.query(`
+            INSERT INTO admin_announcement_photos (announcement_id, photo_key)
+            VALUES ($1, $2) RETURNING id`, [id, photoKeys[index]]);
+          await client.query('UPDATE photo_upload_grants SET announcement_photo_id = $2 WHERE id = $1',
+            [grantIds[index], photo.id]);
+        }
+      } else if (photoKeys.length) await client.query(`
         INSERT INTO admin_announcement_photos (announcement_id, photo_key)
         SELECT $1::bigint, photo_key FROM unnest($2::text[]) AS photo_key`, [id, photoKeys]);
 
@@ -57,7 +67,7 @@ async function removePhotos(photos, keys) {
   await Promise.all(keys.map(key => photos.remove(key).catch(() => {})));
 }
 
-export function announcementRoutes(database, photos) {
+export function announcementRoutes(database, photos, staging) {
   const router = Router();
 
   router.get('/', administrator, async (_req, res) => {
@@ -98,9 +108,7 @@ export function announcementRoutes(database, photos) {
       )`, [id, photoId, userId, role === 'administrator']);
     if (!photo) return res.sendStatus(404);
     if (!photos) return res.sendStatus(503);
-    const image = await photos.get(photo.photo_key).catch(() => null);
-    if (!image) return res.sendStatus(503);
-    res.set('X-Content-Type-Options', 'nosniff').type('image/jpeg').send(image);
+    await sendReportPhoto(res, photos, photo.photo_key);
   });
 
   router.post('/', administrator, (req, res, next) =>
@@ -110,13 +118,21 @@ export function announcementRoutes(database, photos) {
     if (!message || message.length > 2000 || message.includes('\0') || typeof requestId !== 'string' ||
         !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) return res.sendStatus(400);
 
+    const files = req.files ?? [];
+    const grantIds = req.body?.photoUploadIds;
+    if (grantIds !== undefined && (!validGrantIds(grantIds, photoLimit) || files.length)) return res.sendStatus(400);
+
     const { id: userId } = res.locals.account;
     const existing = await findPublication(database, userId, requestId);
     if (existing) return res.json(existing);
 
-    const files = req.files ?? [];
     if (files.length && !photos) return res.sendStatus(503);
     const photoKeys = [];
+    if (grantIds) {
+      try {
+        for (const grantId of grantIds) photoKeys.push(await prepareGrantPhoto(database, staging, photos, grantId, userId, 'announcement'));
+      } catch (error) { if (error instanceof PhotoUploadError) return res.sendStatus(error.status); throw error; }
+    }
     for (const file of files) {
       const image = await resizeReportPhoto(file.buffer).catch(() => null);
       if (!image) {
@@ -135,18 +151,14 @@ export function announcementRoutes(database, photos) {
 
     let announcement;
     try {
-      announcement = await publish(database, { userId, requestId, message, photoKeys, testAccounts: req.app.locals.testAccounts });
+      announcement = await publish(database, { userId, requestId, message, photoKeys, grantIds, testAccounts: req.app.locals.testAccounts });
     } catch (error) {
-      if (photoKeys.length) {
-        // A failed response to COMMIT can still leave a published announcement.
-        await database.query('SELECT photo_key FROM admin_announcement_photos WHERE photo_key = ANY($1)', [photoKeys])
-          .then(({ rows }) => removePhotos(photos, photoKeys.filter(key => !rows.some(row => row.photo_key === key))))
-          .catch(() => {});
-      }
+      // A failed COMMIT response does not prove that the transaction rolled back.
+      if (error instanceof PhotoUploadError) return res.sendStatus(error.status);
       throw error;
     }
     if (!announcement) {
-      await removePhotos(photos, photoKeys);
+      if (!grantIds?.length) await removePhotos(photos, photoKeys);
       return res.json(await findPublication(database, userId, requestId));
     }
     res.status(201).json({ id: announcement.id });

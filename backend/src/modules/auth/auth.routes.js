@@ -64,7 +64,7 @@ function limitedAttempts() {
   };
 }
 
-export function authRoutes(database, origins = localOrigins, { appOrigin, sendPasswordReset } = {}) {
+export function authRoutes(database, origins = localOrigins, { appOrigin, sendPasswordReset, secureCookies = false } = {}) {
   const router = express.Router();
   const allowActivation = limitedAttempts();
   const allowLogin = limitedAttempts();
@@ -75,7 +75,7 @@ export function authRoutes(database, origins = localOrigins, { appOrigin, sendPa
   const cookieOptions = req => ({
     httpOnly: true,
     sameSite: 'lax',
-    secure: req.secure || req.get('origin')?.startsWith('https://') === true,
+    secure: secureCookies || req.secure || req.get('origin')?.startsWith('https://') === true,
     path: '/',
   });
 

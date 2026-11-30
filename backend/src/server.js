@@ -1,39 +1,14 @@
 import express from 'express';
-import { localOrigins } from './modules/auth/auth.routes.js';
+import { createRuntime } from './runtime.js';
 import { readiness } from './modules/health/health.routes.js';
-import { loadConfig } from './config.js';
-import { createDatabase } from './db.js';
-import { createApp } from './app.js';
 import { startPushDelivery } from './modules/notifications/push.js';
 import { startNotificationEmails } from './modules/notifications/notification-email.js';
 import { startAccessRequestEmails } from './modules/notifications/access-request-email.js';
-import { createReportPhotoStore } from './modules/laundry/report-photos.js';
-import { localTestAccounts } from './modules/auth/account-roles.js';
-import { createAuthMailer } from './modules/auth/auth-mail.js';
 import { startQueueWorker } from './modules/laundry/live-queue.js';
 
 try {
-  const config = loadConfig();
-  const database = createDatabase(config.database);
-  const appOrigin = process.env.APP_ORIGIN || undefined;
-  if (appOrigin) {
-    const origin = new URL(appOrigin);
-    if (!['http:', 'https:'].includes(origin.protocol) || appOrigin !== origin.origin) {
-      throw new Error('APP_ORIGIN invalid.');
-    }
-  }
-  if (config.authMail && process.env.NODE_ENV === 'production' && !appOrigin?.startsWith('https://')) {
-    throw new Error('An HTTPS APP_ORIGIN is required for authentication email in production.');
-  }
-  const origins = appOrigin
-    ? [...(process.env.NODE_ENV === 'production' ? [] : localOrigins), appOrigin]
-    : undefined;
-  const photos = config.photos && createReportPhotoStore(config.photos);
-  const authMail = config.authMail && createAuthMailer(config.authMail);
-  const testAccounts = localTestAccounts();
-  const server = createApp(database, origins, config.push?.publicKey, photos, {
-    appOrigin, testAccounts, ...authMail,
-  }).listen(config.port, '0.0.0.0', () => {
+  const { app, appOrigin, authMail, config, database, testAccounts } = createRuntime();
+  const server = app.listen(config.port, '0.0.0.0', () => {
     console.log(`Backend listening on port ${config.port}.`);
   });
   const stopPushDelivery = startPushDelivery(database, config.push);

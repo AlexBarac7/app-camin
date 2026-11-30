@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ReportPhoto from './ReportPhoto.jsx';
+import { uploadPhoto } from './photoUpload.js';
 
 const endpoint = '/api/laundry-reports';
 const button = 'min-h-11 rounded-lg border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-50 disabled:opacity-50';
@@ -63,7 +64,7 @@ async function reportRequest(path, { signal, body } = {}) {
   if (!response.ok) {
     const messages = {
       403: 'Nu ai permisiunea pentru această acțiune.',
-      409: 'Starea s-a schimbat. Verifică sesizarea și încearcă din nou.',
+      409: path === '' ? 'Verifică „Sesizările mele” înainte să încerci din nou.' : 'Starea s-a schimbat. Verifică sesizarea și încearcă din nou.',
       413: 'Poza depășește limita de 10 MB.',
       422: 'Poza nu a putut fi citită. Alege o imagine JPEG, PNG, WebP sau HEIC.',
       503: 'Fotografiile nu sunt disponibile momentan. Încearcă din nou sau trimite sesizarea fără poză.',
@@ -78,6 +79,7 @@ function ReportForm({ machine, onCancel, onSaved }) {
   const [locationType, setLocationType] = useState('room');
   const [description, setDescription] = useState('');
   const [photo, setPhoto] = useState(null);
+  const photoGrant = useRef(null);
   const [preparing, setPreparing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -93,6 +95,7 @@ function ReportForm({ machine, onCancel, onSaved }) {
       return;
     }
     setError('');
+    photoGrant.current = null;
     setPreparing(true);
     try {
       setPhoto({ name: image.name, file: await preparePhoto(image) });
@@ -113,7 +116,13 @@ function ReportForm({ machine, onCancel, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      const report = await reportRequest('', { body: photo ? form : Object.fromEntries(form) });
+      let body = photo ? form : Object.fromEntries(form);
+      if (photo && import.meta.env.PROD) {
+        photoGrant.current ??= await uploadPhoto(photo.file, 'report');
+        form.delete('photo');
+        body = { ...Object.fromEntries(form), photoUploadId: photoGrant.current };
+      }
+      const report = await reportRequest('', { body });
       onSaved(report.id);
     } catch (failure) {
       setError(failure.message);
@@ -169,6 +178,7 @@ function ReportForm({ machine, onCancel, onSaved }) {
           <span className="break-all">{photo.name}</span>
           <button type="button" className={button} disabled={preparing} onClick={() => {
             setPhoto(null);
+            photoGrant.current = null;
             setError('');
           }}>Elimină poza</button>
         </div>}
