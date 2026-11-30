@@ -22,7 +22,7 @@ export function loadDatabaseConfig(env = process.env) {
     port: port(env, 'PGPORT'),
     database: required(env, 'PGDATABASE'),
     user: required(env, 'PGUSER'),
-    password: required(env, 'PGPASSWORD'),
+    password: env.PGPASSWORD?.trim() ? env.PGPASSWORD : required(env, 'POSTGRES_PASSWORD'),
     ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
   };
 }

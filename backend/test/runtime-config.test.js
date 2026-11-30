@@ -48,6 +48,15 @@ test('hosted database can receive its CA certificate through an environment valu
   assert.equal(config.database.ssl.rejectUnauthorized, true);
 });
 
+test('hosted database accepts the Supabase integration password', () => {
+  const { PGPASSWORD, ...connection } = database;
+  const config = loadConfig({ ...connection, NODE_ENV: 'production',
+    PGSSLROOTCERT: '-----BEGIN CERTIFICATE-----\ntest\n-----END CERTIFICATE-----',
+    POSTGRES_PASSWORD: 'integration-password' }, { role: 'api' });
+  assert.equal(config.database.password, 'integration-password');
+  assert.equal(config.database.ssl.rejectUnauthorized, true);
+});
+
 test('temporary and processed photos require separate buckets', () => {
   assert.throws(() => loadConfig({ ...database, PHOTO_S3_ENDPOINT: 'https://storage.test', PHOTO_S3_BUCKET: 'same',
     PHOTO_S3_ACCESS_KEY: 'access', PHOTO_S3_SECRET_KEY: 'secret', PHOTO_STAGING_BUCKET: 'same' }, { role: 'worker' }), /separate/);
