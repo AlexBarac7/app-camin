@@ -66,7 +66,8 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
       let state = 'sent';
       try {
         await sendInvitation(attempt.email, link);
-      } catch {
+      } catch (error) {
+        console.error('Invitation SMTP failure:', ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EENVELOPE', 'EMESSAGE', 'EPROTOCOL', 'EDNS', 'ECONNRESET'].includes(error?.code) ? error.code : 'OTHER');
         state = 'failed';
       }
       const current = await finishInvitationDelivery(database, id, attempt.hash, state);
