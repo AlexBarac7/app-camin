@@ -4,17 +4,52 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-11-30 · Apply database migrations during local Compose startup
+
+Tool: Codex (free-form chat prompt, followed by the repository's build workflow).
+
+What I asked for (briefly): Have Docker Compose initialize PostgreSQL before
+the API starts so local setup needs one Compose command.
+
+What I received: A one-shot migration service, an updated quick start and
+decision D-046. In a separate checkout with an empty volume, Compose was
+ready in 21.4 seconds with 32 migrations applied and 30 equipment records.
+Admin setup, login, readiness and catalog reads succeeded. A restart reused
+the same account and session. A migration connection failure blocked API
+and frontend startup. Backend tests, the frontend build and ledger checks
+passed.
+
+What I did with it: I approved automatic local migrations and chose to keep
+the existing, explicit setup for the first Admin account.
+
+## 2026-11-30 · Document the implemented REST API
+
+Tool: Codex (free-form chat prompt, followed by `/plan` and `/build`).
+
+What I asked for (briefly): Document the REST API as implemented and link the
+documentation from the contract register.
+
+What I received: [API.md](API.md) covers 63 HTTP operations with role
+requirements and request and response examples. The route inventory,
+examples, local API checks, backend tests, frontend build and ledger
+validation passed.
+
+What I did with it: I approved the documentation plan and the C-007
+entry, confirmed that `scrypt` meets the password hashing requirement, and
+asked to publish the documentation branch.
+
 ## 2026-11-30 · Make four laundry rules configurable
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner approved making the confirmation window, suspension threshold,
-equipment handover and Live-queue offer validity editable. Added the fields
-under **Istoricul rezervărilor → Reguli de rezervare** and linked the settings
-to instructions visible only in the Administrator's usage guide. Migration 032
-keeps the existing defaults and preserves the timing of issued Reservations
-and offers. A threshold change takes effect when the next strike is evaluated
-and preserves active suspensions.
+What I asked for (briefly): Make the confirmation window, suspension threshold,
+equipment handover and Live-queue offer validity editable.
+
+What I received: The fields were added under **Istoricul rezervărilor → Reguli de
+rezervare** and linked to instructions visible only in the Administrator's
+usage guide. Migration 032 keeps the existing defaults and preserves the timing
+of issued Reservations and offers. A threshold change takes effect when the
+next strike is evaluated and preserves active suspensions.
 
 Each changed save creates one notice per resident listing the new values.
 Repeated or simultaneous saves of identical values produce no duplicate notice.
@@ -23,176 +58,209 @@ or email when no subscription exists. D-045 and C-006 record the behavior.
 
 All 21 backend tests and 56 PostgreSQL 17 integration tests passed. The
 frontend build and ledger validation passed. Chromium verified the settings
-and guide access. Migration 032 was applied to the local database. The owner
-confirmed real delivery after changing a rule as Administrator, with Web Push
-on a subscribed account and email on a separate account without a subscription.
+and guide access. Migration 032 was applied to the local database.
+
+What I did with it: I approved making the four rules configurable. I changed a rule
+as Administrator and confirmed real delivery through Web Push on a subscribed
+account and email on a separate account without a subscription.
 
 ## 2026-11-30 · Shorten and refresh repository documentation
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner asked to shorten the README and bring the technical documentation
-up to date. The README now covers the app's purpose, startup, environment
+What I asked for (briefly): Shorten the README and bring the technical
+documentation up to date.
+
+What I received: The README covers the app's purpose, startup, environment
 variables, a short architecture diagram, implementation status and checks.
-The local development guide holds migration, test account, SMTP, Web Push and storage
-procedures. The architecture page describes the running modules, permissions
-and delivery flows. Updated the repository guide, screen registry and links
-in this journal that pointed to moved sections.
+The local development guide holds migration, test account, SMTP, Web Push and
+storage procedures. The architecture page describes the running modules,
+permissions and delivery flows. The repository guide, screen registry and
+journal links to moved sections were updated.
 
-Translated the design guide and screen registry into English. Reviewed other
-repository documentation for mixed-language prose. Preserved the project brief,
-interview, survey and quoted Romanian interface text as source material.
-
-Documented the invitation and SMTP flow in the README and credited the
-interview contacts using the names and roles supplied by the owner.
+The design guide and screen registry were translated into English. Other
+repository documentation was reviewed for mixed-language prose. The project
+brief, interview, survey and quoted Romanian interface text were preserved as
+source material. The invitation and SMTP flow was documented in the README,
+and the interview contacts were credited.
 
 Backend tests, the frontend build, ledger validation and the diff check
-passed. Verified relative documentation links and validated the Compose
-configuration in quiet mode.
+passed. Relative documentation links and the Compose configuration were
+validated.
+
+What I did with it: I supplied the interview contacts' names and roles for the
+credits. The journal does not record a separate review after delivery.
 
 ## 2026-11-30 · Restore device alerts after signing back in
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner reported that device alerts appeared disabled on every sign-in.
-Sign-out previously removed both the server registration and the browser
-subscription. It now detaches the server registration and remembers the
-account's choice on that origin. Signing back in to the same account reuses
-the browser subscription when browser permission remains granted. A new
-device still requires opt-in, and the disable button saves the opt-out.
+What I asked for (briefly): Investigate why device alerts appeared disabled on
+every sign-in and restore the saved preference.
+
+What I received: Sign-out had removed both the server registration and the
+browser subscription. The updated flow detaches the server registration and
+remembers the account's choice on that origin. Signing back in to the same
+account reuses the browser subscription when browser permission remains
+granted. A new device still requires opt-in, and the disable button saves the
+opt-out.
 
 Chromium with simulated accounts and Push APIs verified reactivation after
-sign-in, account switching and explicit opt-out. The PostgreSQL suite
-verified that detaching reports whether that account owned the subscription.
-All 75 backend and integration tests, the frontend build, and the ledger
-and whitespace checks passed.
+sign-in, account switching and explicit opt-out. The PostgreSQL suite verified
+that detaching reports whether that account owned the subscription. All 75
+backend and integration tests, the frontend build, and the ledger and
+whitespace checks passed.
+
+What I did with it: I reported that alerts appeared disabled on every sign-in.
+The journal does not record my acceptance of the fix.
 
 ## 2026-11-30 · Email fallback for Web Push alerts
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner confirmed that the schedule notifications appeared on a physical
-phone and approved extending email fallback to every Web Push alert.
-D-044 extends the end-reminder rule to reservations, Live-queue, equipment,
-maintenance, administrator announcements and changes to usage rules.
-Access requests keep their existing dedicated email delivery.
+What I asked for (briefly): Extend email fallback to every Web Push alert.
 
-Migration 031 preserves the existing end-reminder jobs and extends their
-queue. The notice and its delivery jobs share a subscription snapshot.
-The worker checks offer and Reservation state before sending, and each
-email links to its authenticated notice. Updated the README and the guide.
-The announcement test initially found no fallback job. The new tests
-then verified channel selection, concurrent claims and skipping expired
-offers and cancelled reminders. All 75 backend and PostgreSQL tests
-passed, along with the frontend build and ledger check. Mailpit verified
-the subject, message and link using a fictitious address. Applied the
-migration to the local development database.
+What I received: D-044 extends the end-reminder rule to reservations, Live-queue,
+equipment, maintenance, administrator announcements and changes to usage rules.
+Access requests keep their existing dedicated email delivery. Migration 031
+preserves the existing end-reminder jobs and extends their queue. The notice
+and its delivery jobs share a subscription snapshot. The worker checks offer
+and Reservation state before sending, and each email links to its authenticated
+notice. The README and guide were updated.
+
+The announcement test initially found no fallback job. The new tests then
+verified channel selection, concurrent claims and skipping expired offers and
+cancelled reminders. All 75 backend and PostgreSQL tests passed, along with
+the frontend build and ledger check. Mailpit verified the subject, message and
+link using a fictitious address. The migration was applied to the local
+development database.
+
+What I did with it: I confirmed the schedule notifications appeared on a
+physical phone and approved extending the fallback. The journal does not
+record a separate acceptance test by me for the new fallback.
 
 ## 2026-11-30 · Document the laundry rules in the usage guide
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner requested a guide for Admin and Administrator covering the settings
-they can change and the messages residents receive. Added an operator-only
-topic in the existing guide. It explains the weekly schedule, maximum cycle
-durations, dated exceptions, conflicts with protected intervals, the daily
-limit and rolling quotas. The shared **Notificări** topic explains how a
+What I asked for (briefly): Add a guide for Admin and Administrator covering the
+settings they can change and the messages residents receive.
+
+What I received: The operator-only topic explains the weekly schedule, maximum
+cycle durations, dated exceptions, conflicts with protected intervals, the
+daily limit and rolling quotas. The shared **Notificări** topic explains how a
 resident reads a dated exception and checks the calendar for that date.
 
-The frontend build, ledger check and diff check passed. Chromium verified
-the operator topic for Admin and Administrator and the shared topic for
-all three roles, using simulated sessions over the local HTTPS route.
+The frontend build, ledger check and diff check passed. Chromium verified the
+operator topic for Admin and Administrator and the shared topic for all three
+roles, using simulated sessions over the local HTTPS route.
+
+What I did with it: The journal records the browser checks performed by the
+assistant. My follow-up after receiving the guide was not recorded.
 
 ## 2026-11-29 · Notify residents when the weekly hours change
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-During phone testing, the owner changed the weekly hours and found no notice
-in the resident account. The saved schedule was correct. The notification
-rule covered dated exceptions and quotas at that point. The owner approved
-including weekly changes, and D-043 superseded D-042.
+What I asked for (briefly): Include changes to weekly hours in the notifications
+residents receive. The existing rule covered dated exceptions and quotas.
 
-A successful weekly change now creates one notice listing the changed days
-and their new hours or closure. The save records in-app notices and Web Push
-jobs in the same transaction. An identical save creates no extra notice.
+What I received: D-043 superseded D-042. A successful weekly change now creates
+one notice listing the changed days and their new hours or closure. The save
+records in-app notices and Web Push jobs in the same transaction. An identical
+save creates no extra notice.
+
 The new integration case initially found zero notices and then verified one
-notice per resident, the opt-in Push delivery, and that a duration-only
-change creates no notice. All 44 reservation integration tests and 21
-backend tests passed. The frontend build and ledger check passed. After a
-backend restart, the private Tailscale HTTPS page returned HTTP 200.
-Physical-device receipt of the new Push message was left for manual testing.
+notice per resident, opt-in Push delivery and that a duration-only change
+creates no notice. All 44 Reservation integration tests and 21 backend tests
+passed. The frontend build and ledger check passed. After a backend restart,
+the private Tailscale HTTPS page returned HTTP 200.
+
+What I did with it: I reproduced the missing resident notice on my phone,
+verified that the weekly hours were saved and approved including weekly
+changes. Receipt of the new Push message on a physical device was left for
+manual testing.
 
 ## 2026-11-29 · Configurable laundry hours and dated exceptions
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner approved a shared weekly schedule for both laundry rooms and the
-drying room, separate washer and dryer cycle maxima, and exceptions that
-replace the hours for one date. Admin and Administrator edit these settings
-under **Rezervări → Reguli de utilizare**. Migration 030 seeds the existing
-hours and durations. The same effective window governs the calendar, quota
-preview, Live-queue and restoration offers. The handover exception moves
-with closing time. A change that would invalidate a protected interval
-rolls back and identifies the conflict to the operator.
+What I asked for (briefly): Configure a shared weekly schedule for both laundry
+rooms and the drying room, separate washer and dryer cycle maxima, and
+exceptions that replace the hours for one date.
 
-The owner selected in-app and opt-in Web Push notices for effective dated
-exceptions and rolling quota changes. The transaction records the notice
-and delivery jobs alongside the change. Recorded the original policy in
-D-042, the API in C-005, and the locking approach as candidate PATTERN-021.
+What I received: Admin and Administrator can edit these settings under
+**Rezervări → Reguli de utilizare**. Migration 030 seeds the existing hours
+and durations. The same effective window governs the calendar, quota preview,
+Live-queue and restoration offers. The handover exception moves with closing
+time. A change that would invalidate a protected interval rolls back and
+identifies the conflict to the operator. The transaction records notices and
+delivery jobs alongside the change. D-042 records the original policy, C-005
+the API and candidate PATTERN-021 the locking approach.
 
 All 73 backend and PostgreSQL tests passed, as did the frontend build and
 ledger check. The tests covered conflict rollback, repeated saves, the
-effective closing rule and a concurrent booking. Chromium verified saving
-an exception at phone and desktop widths and finding the resident notice
-in the inbox. Applied migration 030 to the local database. For phone
-testing, restored private HTTPS access over Tailscale and rebuilt the
-frontend so it served the updated Push service worker.
+effective closing rule and a concurrent booking. Chromium verified saving an
+exception at phone and desktop widths and finding the resident notice in the
+inbox. Migration 030 was applied locally. Private HTTPS access over Tailscale
+was restored for phone testing and the frontend was rebuilt with the updated
+Push service worker.
+
+What I did with it: I approved the schedule and selected in-app and opt-in
+Web Push notices for effective dated exceptions and rolling quota changes.
 
 ## 2026-11-29 · Operator statistics
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner approved an operator-only **Statistici** page. It shows confirmed
-laundry minutes by room and local hour, a resident ranking split by washer
-and dryer use, and average elapsed resolution time for all maintenance
-reports resolved during the selected period. The default period includes
-today and the preceding six calendar days in Europe/Bucharest. Usage
-starts at confirmation and ends at the earlier of the recorded use end,
-an interruption or the time of calculation. PostgreSQL aggregates the
-existing data under C-004. Q-016 records the calculation rules.
+What I asked for (briefly): Add an operator-only **Statistici** page for laundry
+use and maintenance resolution time.
 
-The new tests initially received HTTP 404 for the missing route. All 70
-backend and PostgreSQL tests passed after implementation. The frontend
-build, ledger check and Chromium checks at phone and desktop widths
-passed. The integration run used isolated PostgreSQL while Docker Desktop
-was stopped. At the owner's request, brought the local Compose stack back
-up with the existing database and committed the statistics as `30235fa`
-on `feat/admin-statistics`, based on `feat/laundry-daily-limits`.
+What I received: The page shows confirmed laundry minutes by room and local hour,
+a resident ranking split by washer and dryer use, and average elapsed
+resolution time for all maintenance reports resolved during the selected
+period. The default includes today and the preceding six calendar days in
+Europe/Bucharest. Usage starts at confirmation and ends at the earlier of
+the recorded use end, an interruption or the time of calculation. PostgreSQL
+aggregates the existing data under C-004. Q-016 records the calculation rules.
+
+The new tests initially received HTTP 404 for the missing route. All 70 backend
+and PostgreSQL tests passed after implementation. The frontend build, ledger
+check and Chromium checks at phone and desktop widths passed. The integration
+run used isolated PostgreSQL while Docker Desktop was stopped. The statistics
+were committed as `30235fa` on `feat/admin-statistics`, based on
+`feat/laundry-daily-limits`.
+
+What I did with it: I approved the operator-only page and asked to bring the
+local Compose stack back up with the existing database.
 
 ## 2026-11-29 · Show the resident's usage quota in the calendar
 
-**Model:** GPT-6 (Codex).
+Tool: Codex (GPT-6). Command or prompt type not recorded.
 
-The owner approved showing the equipment type's configured quota and the
+What I asked for (briefly): Show the equipment type's configured quota and the
 longest usage duration allowed by the quota from the selected start time.
-The equipment calendar warns before confirmation when the chosen duration
-exceeds that amount. The signed-in resident's preview is recalculated after
-cancellation or early finish. The final booking still checks the quota in its
-transaction. Recorded the approved behavior in D-040 and answered Q-015.
-Updated the architecture, README and resident guide.
+
+What I received: The equipment calendar warns before confirmation when the
+chosen duration exceeds the quota. The signed-in resident's preview is
+recalculated after cancellation or early finish. The booking still checks
+the quota in its transaction. D-040 records the approved behavior and Q-015
+records the answer. The architecture, README and resident guide were updated.
 
 The preview evaluates the server's valid cycle ends together in PostgreSQL.
 It shares the rolling-window calculation with the three booking paths and
-requires no new migration. The five added cases cover the session and start
+requires no new migration. The five added cases cover session and start
 validation, account and equipment separation, a window boundary and the
 booking verdict, cancellation and early finish, and the closing exception.
 The preview requests initially returned `404` before the route was added.
-All 36 reservation integration cases, 4 authentication integration cases,
+All 36 Reservation integration cases, 4 authentication integration cases,
 5 migration integration cases and 20 backend tests passed. The frontend
-build, ledger, diff and quiet Compose configuration checks also passed.
-The running frontend served the new calendar code and the backend readiness
-endpoint returned HTTP 200. The owner confirmed that the quota information
-displayed as expected in the browser with a resident account.
+build, ledger, diff and quiet Compose configuration checks also passed. The
+running frontend served the new calendar code and the backend readiness
+endpoint returned HTTP 200.
+
+What I did with it: I approved the preview and confirmed in the browser that
+the quota information displayed as expected with a resident account.
 
 ## 2026-11-29 · Rolling seven-day laundry usage quotas
 

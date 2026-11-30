@@ -25,6 +25,7 @@
 - PATTERN-021 · Serialize shared schedule edits with equipment bookings · candidate
 - PATTERN-023 · Store the timing in effect when a Reservation or offer is created · candidate
 - PATTERN-024 · Restore local Compose credentials from the operating system vault · candidate
+- PATTERN-025 · Gate local API startup on schema migrations · candidate
 
 ### [Laundry patterns](patterns/laundry-patterns.md)
 - PATTERN-016 · Rebuild the live queue view from committed state · candidate
@@ -190,3 +191,10 @@
   values through the child process environment. Offer a status command that
   confirms the entry without displaying any values.
 - **Example:** scripts/local-compose.py; scripts/windows-credential.ps1.
+
+## PATTERN-025 · Gate local API startup on schema migrations
+- **Status:** candidate
+- **How:** Run the existing migration command as a one-shot Compose service
+  after the database accepts TCP connections. Pass the database settings to the
+  job and start the API only once the job succeeds.
+- **Example:** [compose.yaml](../../compose.yaml).

@@ -11,7 +11,6 @@
 - D-002 · Node.js, Express, REST, and PostgreSQL for the backend
 - D-003 · Docker and Compose for local development
 - D-004 · Keep local environment values out of Git
-- D-005 · Apply versioned PostgreSQL migrations explicitly
 - D-007 · Require resident authentication to read the laundry catalog
 - D-009 · Notify only residents waiting to use defective equipment
 - D-010 · Cancel affected reservations and Live-queue entries when equipment is defective
@@ -38,6 +37,7 @@
 - D-043 · Let operators configure the laundry schedule and notify residents of changes · [Laundry decisions](decisions/laundry-decisions.md)
 - D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
+- D-046 · Apply versioned PostgreSQL migrations at local Compose startup
 
 ---
 
@@ -53,9 +53,9 @@
   module replacement and a production build for static assets.
 - **Rejected:** No alternatives were recorded.
 - **Evidence:** [Q-002](OPEN-QUESTIONS.md#q-002--which-stack-and-runtime-should-the-application-use),
-  [frontend/package.json](../../frontend/package.json).
+  [frontend/package.json](../../frontend/package.json). The owner reconfirmed
+  the decision on 2026-11-27.
 - **Source:** user · confidence medium
-- **Confirmed:** 2026-11-27
 
 ## D-002 · Node.js, Express, REST, and PostgreSQL for the backend
 - **Status:** approved
@@ -100,53 +100,69 @@
   [README setup instructions](../../README.md#first-run).
 - **Source:** user · confidence high
 
-## D-005 · Apply versioned PostgreSQL migrations explicitly
-- **Status:** approved
-- **Rule:** Keep PostgreSQL schema changes in numbered SQL files. Apply them
-  with the explicit backend migration command. Correct a successfully applied
-  migration with a new file.
-- **Why:** The local PostgreSQL volume persists between runs, so changes need
-  to apply in order without rebuilding the database.
-- **Evidence:** The project owner approved the migration plan after selecting
-  manual Compose execution and forward corrections.
-- **Confirmed:** 2026-11-27
-
 ## D-007 · Require resident authentication to read the laundry catalog
 - **Status:** approved
+- **Date:** 2026-11-22
 - **Rule:** In the first version, residents need a valid session to view the
   laundry catalog. Resident access is read-only and includes machine names and
   locations.
 - **Why:** The catalog gives signed-in residents a way to identify and locate
   laundry machines while catalog management permissions are being decided.
+- **Rejected:** No rejected alternatives or reasons were recorded.
 - **Evidence:** The owner approved the read-only catalog plan, verified the
-  browser flow and confirmed recording the access rule as a decision.
-- **Confirmed:** 2026-11-22
+  browser flow and confirmed recording the access rule as a decision. See
+  the [catalog journal](../../AI_LOG.md#2026-11-22--read-only-laundry-catalog)
+  and the [catalog route](../../backend/src/app.js).
+- **Source:** user · confidence high
 
 ## D-009 · Notify only residents waiting to use defective equipment
 - **Status:** approved
+- **Date:** 2026-11-23
 - **Rule:** When equipment is marked defective, notify residents with an upcoming
   reservation or a Live-queue entry for that equipment and ask them to reserve
   another machine. A machine marked defective while available triggers no
   notification when nobody is waiting to use it. Do not broadcast the change to
-  other residents.
+  other residents. An example notice is „Mașina de spălat {număr} din {încăpere}
+  este defectă. Te rugăm să rezervi altă mașină.”
 - **Why:** Residents whose plans are affected need time to find another machine.
   Targeted notifications avoid unnecessary alerts.
-- **Example notification:** „Mașina de spălat {număr} din {încăpere} este defectă.
-  Te rugăm să rezervi altă mașină.”
+- **Rejected:** Broadcasting the change to all residents would send alerts to
+  people whose plans are unaffected.
 - **Evidence:** The owner explicitly confirmed the notification rule and requested
-  that it be recorded in the decision ledger.
-- **Confirmed:** 2026-11-23
+  that it be recorded in the decision ledger. See the
+  [fault notification implementation](../../backend/src/modules/notifications/laundry-notifications.js).
+- **Source:** user · confidence high
 
 ## D-010 · Cancel affected reservations and Live-queue entries when equipment is defective
 - **Status:** approved
+- **Date:** 2026-11-23
 - **Rule:** When a defect is confirmed, cancel upcoming reservations for the
   affected equipment with the reason “Echipament defect”. Keep them in
   reservation history. Remove affected entries from the active Live-queue and
   retain the reason they ended. A serious defect that requires immediate
   shutdown also ends the reservation in progress immediately.
 - **Why:** Residents can see why their reservations were cancelled and choose another machine.
+- **Rejected:** No rejected alternatives or reasons were recorded.
 - **Evidence:** The owner confirmed [Q-011](OPEN-QUESTIONS.md#q-011--what-happens-to-reservations-when-equipment-is-marked-defective). [GitHub issue #9](https://github.com/AlexBarac7/app-camin/issues/9) tracks implementation.
-- **Confirmed:** 2026-11-23
+- **Source:** user · confidence high
+
+## D-046 · Apply versioned PostgreSQL migrations at local Compose startup
+- **Status:** approved
+- **Date:** 2026-11-30
+- **Rule:** Keep numbered PostgreSQL migrations and apply them with the existing
+  backend command. Local Docker Compose runs that command once PostgreSQL is
+  healthy and starts the API after the command succeeds. Keep the persistent
+  volume and create the initial Admin explicitly. Correct applied migrations
+  with a new file.
+- **Why:** A fresh local startup should initialize the schema and load the
+  inventory from the same Compose command that starts the application.
+- **Rejected:** A separate manual migration command on every first local setup
+  requires an extra step before the API can use an empty database.
+- **Evidence:** The owner approved the one-shot Compose migration service and
+  explicit Admin setup. See [compose.yaml](../../compose.yaml) and
+  [the development guide](../DEVELOPMENT.md#postgresql-migrations).
+- **Source:** user · confidence high
+- **Confirmed:** 2026-11-30
 
 ## Where to find other decisions
 

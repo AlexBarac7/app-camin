@@ -1,3 +1,10 @@
+x-database-environment: &database-environment
+  PGHOST: ${PGHOST:?PGHOST is required}
+  PGPORT: ${PGPORT:?PGPORT is required}
+  PGDATABASE: ${POSTGRES_DB:?POSTGRES_DB is required}
+  PGUSER: ${POSTGRES_USER:?POSTGRES_USER is required}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Export POSTGRES_PASSWORD in your shell}
+
 services:
   db:
     image: postgres:17-alpine
@@ -10,14 +17,23 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 4s
       retries: 5
       start_period: 5s
+  migrate:
+    build: ./backend
+    command: ["npm", "run", "migrate"]
+    environment: *database-environment
+    depends_on:
+      db:
+        condition: service_healthy
+
   backend:
     build: ./backend
     environment:
+      <<: *database-environment
       NODE_ENV: development
       CAMIN_LOCAL_TEST_ACCOUNTS: ${CAMIN_LOCAL_TEST_ACCOUNTS:-false}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -37,18 +53,13 @@ services:
       PHOTO_S3_SECRET_KEY: ${PHOTO_S3_SECRET_KEY:-}
       PHOTO_S3_REGION: ${PHOTO_S3_REGION:-us-east-1}
       PORT: ${BACKEND_PORT:?BACKEND_PORT is required}
-      PGHOST: ${PGHOST:?PGHOST is required}
-      PGPORT: ${PGPORT:?PGPORT is required}
-      PGDATABASE: ${POSTGRES_DB:?POSTGRES_DB is required}
-      PGUSER: ${POSTGRES_USER:?POSTGRES_USER is required}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?Export POSTGRES_PASSWORD in your shell}
     ports:
       - "127.0.0.1:${BACKEND_PORT}:3000"
     volumes:
       - ./backend/src:/app/src:ro
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready', { signal: AbortSignal.timeout(5000) }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -88,7 +99,7 @@ services:
       - ./frontend/src:/app/src:ro
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
 volumes:
   postgres_data:
   report_photos:

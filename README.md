@@ -7,29 +7,42 @@ and reports for a pilot covering two laundry rooms and a drying room.
 ## First run
 
 Use Docker with Compose. On Windows, enable Docker Desktop integration for
-your WSL distribution and run these commands from the repository root.
+your WSL distribution. Run these commands from the repository root in Bash.
 
 ```bash
 cp -n .env.example .env
 read -rsp "PostgreSQL password: " POSTGRES_PASSWORD
 export POSTGRES_PASSWORD
 echo
-docker compose up -d --wait db
-docker compose run --rm --build --no-deps backend npm run migrate
 docker compose up --build -d --wait
 ```
 
-Keep the database password in the shell and reuse it with the existing volume.
-The application is available at [localhost:5173](http://localhost:5173).
-See [local resident access](docs/DEVELOPMENT.md#local-resident-access) to
-create the first Admin account.
+Compose starts PostgreSQL, applies pending migrations and loads the initial
+equipment inventory on a fresh database. It then starts the API and frontend.
+Use the same PostgreSQL password when restarting with the existing volume.
+
+Create the first Admin on a fresh database using a password of 15–128
+characters. The setup command prompts for the account email.
 
 ```bash
-docker compose ps
-docker compose down
+read -rsp "Admin password: " CAMIN_SETUP_PASSWORD
+export CAMIN_SETUP_PASSWORD
+echo
+docker compose exec -e CAMIN_SETUP_PASSWORD backend npm run admin:setup
+unset CAMIN_SETUP_PASSWORD
 ```
 
-`docker compose down` preserves the database volume.
+Sign in at [localhost:5173](http://localhost:5173). A clean-checkout test
+reached Admin sign-in in about 20 seconds with Docker running and a warm
+build cache. For resident invitations and photo uploads, see the
+[Mailpit](docs/DEVELOPMENT.md#mailpit) and
+[local photo storage](docs/DEVELOPMENT.md#local-photo-storage) profiles.
+
+Check the stack with `docker compose ps -a`. The migration service exits
+successfully once the schema is ready.
+
+Stop the stack with `docker compose down`. Compose keeps the database volume
+for later starts.
 
 ## Authentication and email
 
@@ -54,9 +67,11 @@ Use [`.env.example`](.env.example) for these local defaults.
 | `PGHOST` | `db` inside Compose |
 | `POSTGRES_DB`, `POSTGRES_USER` | `app_camin_demo` |
 | `POSTGRES_PASSWORD` | Set in the shell before running Compose |
+| `APP_ORIGIN` | Defaults to `http://localhost:5173` |
 
-For `APP_ORIGIN`, SMTP, Web Push or photo storage settings, see
-[local development](docs/DEVELOPMENT.md#configuration).
+The optional email, Web Push and photo storage settings are listed in
+[`.env.example`](.env.example). Export credentials in the shell. See the
+[configuration guide](docs/DEVELOPMENT.md#configuration) for each service.
 
 ## Architecture
 
@@ -65,6 +80,7 @@ flowchart LR
   Browser["Browser / installed app"] --> Frontend["React + Vite"]
   Frontend -->|/api| Backend["Express API and workers"]
   Backend --> DB["PostgreSQL"]
+  Migrations["Compose migration service"] --> DB
   Backend --> Delivery["SMTP and Web Push"]
   Backend --> Photos["S3-compatible photo storage"]
 ```
@@ -81,8 +97,8 @@ flowchart LR
 
 **Still open**
 
-- Choice of production deployment platform and configuration for the database, mail and photo storage.
-- Live pilot validation with the real inventory, at least 10 resident accounts and 20 real Reservations.
+- Public HTTPS deployment and production configuration for PostgreSQL, email and photo storage.
+- Live pilot validation using the residence inventory, with at least 10 resident accounts and 20 real Reservations.
 
 ## Development checks
 
@@ -104,6 +120,7 @@ python3 docs/agents/tools/ledger-lint.py
 ## Documentation
 
 - [Ghid de utilizare](http://localhost:5173/ghid-de-utilizare) — in-app help for residents and operators.
+- [REST API](API.md) — routes, permissions, and request and response examples.
 - [Local development](docs/DEVELOPMENT.md) — migrations, test accounts, SMTP, Web Push and photo storage.
 - [Architecture](docs/agents/ARCHITECTURE.md) — modules, data flow and permissions.
 - [Project brief](CONTEXT.md) · [Interview](INTERVIEW.md) · [Survey](SURVEY.md).

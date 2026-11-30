@@ -115,7 +115,8 @@ Do not print resolved Compose configuration: it contains the shell-supplied pass
 
 ## 4. Rules for this repo
 - The user selected the base setup without Team, ClickUp, or Slack addons.
-- See D-001 through D-005 for the stack and C-003 for the active health contract.
+- See D-001 through D-004 for the stack, D-046 for local migration startup, and
+  C-003 for the active health contract.
 - Use approved product terminology and rules from the ledger and `CONTEXT.md`.
 - Mark temporary product values as demonstrative. Do not seed invented business data.
 - PostgreSQL readiness has a total 4-second deadline.
