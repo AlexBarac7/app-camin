@@ -24,6 +24,7 @@
 - PATTERN-019 · Deduplicate publication retries by author and request ID · candidate
 - PATTERN-021 · Serialize shared schedule edits with equipment bookings · candidate
 - PATTERN-023 · Store the timing in effect when a Reservation or offer is created · candidate
+- PATTERN-024 · Restore local Compose credentials from the operating system vault · candidate
 
 ### [Laundry patterns](patterns/laundry-patterns.md)
 - PATTERN-016 · Rebuild the live queue view from committed state · candidate
@@ -181,3 +182,11 @@
 - **Example:** backend/migrations/032_configurable_laundry_timing.sql;
   backend/src/modules/laundry/reservation-attendance.js;
   backend/src/modules/laundry/live-queue.js.
+
+## PATTERN-024 · Restore local Compose credentials from the operating system vault
+- **Status:** candidate
+- **How:** Import working settings into the current user's credential store.
+  Validate the complete configuration before starting Compose and provide the
+  values through the child process environment. Offer a status command that
+  confirms the entry without displaying any values.
+- **Example:** scripts/local-compose.py; scripts/windows-credential.ps1.
