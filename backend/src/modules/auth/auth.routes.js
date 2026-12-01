@@ -3,6 +3,7 @@ import { transaction } from '../../db.js';
 import { invitationEmail, newToken, normalizeEmail, passwordLength, tokenHash, validToken, verifyPassword } from './credentials.js';
 import { activateInvitation, requestAccess } from './invitations.js';
 import { accountRole, isTestAccount, testResidentEmail } from './account-roles.js';
+import { smtpFailureCategory } from './auth-mail.js';
 import { issuePasswordReset, resetPassword } from './password-resets.js';
 
 const sessionCookie = 'camin_session';
@@ -64,7 +65,7 @@ function limitedAttempts() {
   };
 }
 
-export function authRoutes(database, origins = localOrigins, { appOrigin, sendPasswordReset, secureCookies = false } = {}) {
+export function authRoutes(database, origins = localOrigins, { appOrigin, sendPasswordReset, waitUntil, secureCookies = false } = {}) {
   const router = express.Router();
   const allowActivation = limitedAttempts();
   const allowLogin = limitedAttempts();
@@ -118,14 +119,13 @@ export function authRoutes(database, origins = localOrigins, { appOrigin, sendPa
     if (!allowResetRequest(req, res)) return;
     const token = sendPasswordReset && (req.app.locals.testAccounts || !isTestAccount(email))
       ? await issuePasswordReset(database, email) : null;
-    res.status(202).end();
     if (token) {
-      try {
-        await sendPasswordReset(email, new URL('/reseteaza-parola#' + token, appOrigin).href);
-      } catch {
-        console.error('Could not send password reset email.');
-      }
+      const delivery = Promise.resolve()
+        .then(() => sendPasswordReset(email, new URL('/reseteaza-parola#' + token, appOrigin).href))
+        .catch(error => console.error('Password reset SMTP failure:', smtpFailureCategory(error)));
+      waitUntil?.(delivery);
     }
+    res.status(202).end();
   });
 
   router.post('/reset-password', json, async (req, res) => {

@@ -18,7 +18,7 @@ export function validateHostedRuntime(role, config, appOrigin) {
   }
 }
 
-export function createRuntime(role = 'local') {
+export function createRuntime(role = 'local', { waitUntil } = {}) {
   const config = loadConfig(process.env, { role });
   const appOrigin = process.env.APP_ORIGIN || undefined;
   if (appOrigin) {
@@ -41,7 +41,7 @@ export function createRuntime(role = 'local') {
   const authMail = config.authMail && createAuthMailer(config.authMail);
   const testAccounts = localTestAccounts();
   const app = createApp(database, origins, config.push?.publicKey, photos, {
-    appOrigin, testAccounts, staging, secureCookies: process.env.NODE_ENV === 'production', ...authMail,
+    appOrigin, testAccounts, staging, secureCookies: process.env.NODE_ENV === 'production', waitUntil, ...authMail,
   });
   return { app, appOrigin, authMail, config, database, photos, staging, testAccounts };
 }

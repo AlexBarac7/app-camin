@@ -58,6 +58,46 @@ test('password reset validates requests and accepts valid addresses generically'
   assert.deepEqual(await invalid.json(), { code: 'invalid_password_reset' });
 });
 
+test('hosted password reset registers delivery without delaying the generic response', async t => {
+  const recipient = 'reset-recipient@example.test';
+  const mail = Promise.withResolvers();
+  const deliveries = [];
+  const sendPasswordReset = t.mock.fn(() => mail.promise);
+  const log = t.mock.method(console, 'error', () => {});
+  const database = { query: async (_sql, [email]) => ({ rowCount: Number(email === recipient) }) };
+  const server = createApp(database, undefined, undefined, undefined, {
+    appOrigin: 'https://camin.example.test', sendPasswordReset,
+    waitUntil: delivery => deliveries.push(delivery),
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    mail.resolve();
+    server.close();
+  });
+  const post = email => fetch(`http://127.0.0.1:${server.address().port}/api/auth/request-password-reset`, {
+    method: 'POST', headers: { origin: 'http://localhost:5173', 'content-type': 'application/json' },
+    body: JSON.stringify({ email }), signal: AbortSignal.timeout(2000),
+  });
+
+  const unknown = await post('unknown@example.test');
+  assert.equal(unknown.status, 202);
+  assert.equal(await unknown.text(), '');
+  assert.equal(deliveries.length, 0);
+
+  const known = await post(recipient);
+  assert.equal(known.status, 202);
+  assert.equal(await known.text(), '');
+  assert.equal(deliveries.length, 1);
+  assert.equal(sendPasswordReset.mock.callCount(), 1);
+  const [address, link] = sendPasswordReset.mock.calls[0].arguments;
+  assert.equal(address, recipient);
+  assert.match(link, /^https:\/\/camin\.example\.test\/reseteaza-parola#[\w-]{43}$/);
+
+  mail.reject(Object.assign(new Error(`Private SMTP error for ${address} with ${link}`), { code: 'EAUTH' }));
+  await assert.doesNotReject(deliveries[0]);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [['Password reset SMTP failure:', 'EAUTH']]);
+});
+
 test('production session cookie is explicitly secure on logout', async t => {
   const server = createApp({ query: async () => ({ rows: [] }) }, ['http://localhost:5173'], undefined, undefined,
     { secureCookies: true }).listen(0, '127.0.0.1');

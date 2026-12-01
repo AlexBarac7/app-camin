@@ -11,12 +11,12 @@ import { laundryAvailability, reservationRoutes } from './modules/laundry/reserv
 
 export function createApp(database, appOrigins, pushPublicKey, photos, {
   appOrigin = 'http://localhost:5173', testAccounts = false, sendInvitation, sendPasswordReset, sendAccessRejection,
-  secureCookies = false, staging,
+  secureCookies = false, staging, waitUntil,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.testAccounts = testAccounts;
-  app.use('/api/auth', authRoutes(database, appOrigins, { appOrigin, sendPasswordReset, secureCookies }));
+  app.use('/api/auth', authRoutes(database, appOrigins, { appOrigin, sendPasswordReset, secureCookies, waitUntil }));
   app.use('/api/notifications', notificationRoutes(database, appOrigins, pushPublicKey, photos, staging));
   app.use('/api/photo-uploads', photoUploadRoutes(database, appOrigins, staging));
   app.get('/api/laundry-machines', requireSession(database), async (req, res) => {
