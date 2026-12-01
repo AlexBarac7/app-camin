@@ -35,9 +35,10 @@
 - D-039 · Apply separate rolling usage quotas for washers and dryers · [Laundry decisions](decisions/laundry-decisions.md)
 - D-040 · Show residents their quota in the equipment calendar · [Laundry decisions](decisions/laundry-decisions.md)
 - D-043 · Let operators configure the laundry schedule and notify residents of changes · [Laundry decisions](decisions/laundry-decisions.md)
-- D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
 - D-046 · Apply versioned PostgreSQL migrations at local Compose startup
+- D-048 · Use one university demonstration environment
+- D-049 · Recover laundry notification delivery after Push rejection and worker interruption · [Laundry decisions](decisions/laundry-decisions.md)
 
 ---
 
@@ -161,6 +162,15 @@
 - **Evidence:** The owner approved the one-shot Compose migration service and
   explicit Admin setup. See [compose.yaml](../../compose.yaml) and
   [the development guide](../DEVELOPMENT.md#postgresql-migrations).
+- **Source:** user · confidence high
+- **Confirmed:** 2026-11-30
+
+## D-048 · Use one university demonstration environment
+- **Status:** approved
+- **Date:** 2026-11-30
+- **Rule:** Run one noncommercial university demonstration using Vercel Hobby for the frontend and Express API, and one Supabase Free project for PostgreSQL and private photo storage. Use synthetic data. The Vercel provided HTTPS URL is sufficient. Run the existing worker manually when demonstrating scheduled work and notifications. The worker may be stopped outside demonstrations. Keep credentials private and preserve access checks. Use the existing free email provider for demonstrations when configured. Deployment still requires the owner's authorization.
+- **Why:** The owner clarified that this is a university project and will not serve real residents in production. A separate production environment, continuously running worker, and production recovery procedure are unnecessary for its demonstration.
+- **Evidence:** The owner approved the single demonstration environment proposal on 2026-11-30 and requested free, simple scheduled notifications where feasible. [Deployment spec](../specs/0001-vercel-deployment/index.md).
 - **Source:** user · confidence high
 - **Confirmed:** 2026-11-30
 

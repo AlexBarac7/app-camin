@@ -268,11 +268,11 @@ export async function advanceWaitingQueues(database, testAccounts = false) {
   if (failures.length) throw new AggregateError(failures, 'Could not process laundry equipment.');
 }
 
-export function startQueueWorker(database, testAccounts) {
+export function startQueueWorker(database, testAccounts, onSuccess = () => {}) {
   let current;
   const run = () => {
     if (current) return;
-    current = advanceWaitingQueues(database, testAccounts).catch(() => {
+    current = advanceWaitingQueues(database, testAccounts).then(() => onSuccess()).catch(() => {
       console.error('Could not process laundry reservations and queues.');
     }).finally(() => { current = null; });
   };

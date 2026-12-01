@@ -74,13 +74,13 @@ async function saveAnswer(client, offerId, userId, action) {
   return [201, reservation];
 }
 
-export function notificationRoutes(database, origins = localOrigins, publicKey = null, photos) {
+export function notificationRoutes(database, origins = localOrigins, publicKey = null, photos, staging) {
   const router = Router();
   router.use(requireSession(database), (req, res, next) => {
     if (req.method !== 'GET' && !origins.includes(req.get('origin'))) return res.sendStatus(403);
     next();
   });
-  router.use('/announcements', announcementRoutes(database, photos));
+  router.use('/announcements', announcementRoutes(database, photos, staging));
   router.get('/', async (_req, res) => {
     const { id: userId, role } = res.locals.account;
     const canReviewStrikes = role === 'admin' || role === 'administrator';

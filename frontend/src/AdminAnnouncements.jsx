@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import ReportPhoto from './ReportPhoto.jsx';
+import { uploadPhoto } from './photoUpload.js';
 
 const endpoint = '/api/notifications/announcements';
 const unavailable = 'Cererea nu a putut fi finalizată. Încearcă din nou.';
 const photoLimit = 4;
 const publishErrors = {
+  409: 'Verifică anunțurile trimise înainte să încerci din nou.',
   413: 'O poză depășește limita de 10 MB.',
   422: 'O poză nu a putut fi citită. Alege imagini JPEG, PNG, WebP sau HEIC.',
   503: 'Fotografiile nu sunt disponibile momentan. Încearcă din nou sau trimite anunțul fără poze.',
@@ -36,6 +38,7 @@ function AnnouncementForm({ onCancel, onPublished }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const requestId = useRef(null);
+  const photoGrants = useRef([]);
 
   function choosePhotos(event) {
     const selected = Array.from(event.target.files);
@@ -47,6 +50,7 @@ function AnnouncementForm({ onCancel, onPublished }) {
       setError(publishErrors[413]);
     } else {
       requestId.current = null;
+      photoGrants.current = [];
       setPhotos(current => [...current, ...selected]);
       setError('');
     }
@@ -59,11 +63,21 @@ function AnnouncementForm({ onCancel, onPublished }) {
     setError('');
     try {
       requestId.current ??= crypto.randomUUID();
-      const body = new FormData();
-      body.set('message', message);
-      body.set('requestId', requestId.current);
-      for (const photo of photos) body.append('photos', photo);
-      await announcementRequest('', { method: 'POST', body });
+      let options;
+      if (import.meta.env.PROD && photos.length) {
+        for (let index = photoGrants.current.length; index < photos.length; index++) {
+          photoGrants.current.push(await uploadPhoto(photos[index], 'announcement'));
+        }
+        options = { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, requestId: requestId.current, photoUploadIds: photoGrants.current }) };
+      } else {
+        const body = new FormData();
+        body.set('message', message);
+        body.set('requestId', requestId.current);
+        for (const photo of photos) body.append('photos', photo);
+        options = { method: 'POST', body };
+      }
+      await announcementRequest('', options);
       onPublished();
     } catch (failure) {
       setError(failure instanceof TypeError ? unavailable : failure.message);
@@ -100,6 +114,7 @@ function AnnouncementForm({ onCancel, onPublished }) {
           <span className="break-all">{photo.name}</span>
           <button className="camin-control" type="button" aria-label={'Elimină poza ' + photo.name} onClick={() => {
             requestId.current = null;
+            photoGrants.current = [];
             setPhotos(current => current.filter((_photo, position) => position !== index));
             setError('');
           }}>Elimină</button>

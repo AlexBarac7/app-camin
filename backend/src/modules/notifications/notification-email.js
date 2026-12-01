@@ -1,33 +1,40 @@
-import { notificationDeliveryJoins, notificationDeliveryTiming } from './notification-delivery.js';
+import { notificationDeliveryJoins, notificationDeliveryTiming, notificationEmailEligibility } from './notification-delivery.js';
 
 const retryDelayMs = 30_000;
+const leaseDurationMs = 30_000;
 
 export async function dispatchNotificationEmails(database, send) {
-  // Claim before contacting SMTP. Only an explicit temporary rejection can requeue a claim.
   const { rows } = await database.query(`
     WITH due AS (
       SELECT notification_id FROM laundry_notification_emails
       WHERE next_attempt_at <= statement_timestamp()
       ORDER BY next_attempt_at, notification_id LIMIT 8 FOR UPDATE SKIP LOCKED
-    ), claimed AS (
-      UPDATE laundry_notification_emails delivery
-      SET next_attempt_at = NULL, attempts = delivery.attempts + 1
-      FROM due WHERE delivery.notification_id = due.notification_id
-      RETURNING delivery.notification_id, delivery.attempts
     )
-    SELECT claimed.*, account.email, notice.kind,
-      coalesce(announcement.message, notice.message) AS message,
-      reservation.starts_at AS reservation_start, ${notificationDeliveryTiming}
-    FROM claimed
-    JOIN laundry_notifications notice ON notice.id = claimed.notification_id
-    JOIN users account ON account.id = notice.user_id
-    LEFT JOIN admin_announcements announcement ON announcement.id = notice.announcement_id
-    ${notificationDeliveryJoins}`);
+    UPDATE laundry_notification_emails delivery
+    SET next_attempt_at = statement_timestamp() + $1::integer * interval '1 millisecond'
+    FROM due WHERE delivery.notification_id = due.notification_id
+    RETURNING delivery.notification_id, delivery.next_attempt_at::text AS lease_until`, [leaseDurationMs]);
 
-  await Promise.all(rows.map(async delivery => {
-    if (delivery.expires_at && (delivery.expires_at <= delivery.now || delivery.offer_status !== 'pending')) return;
-    if (delivery.kind === 'queue-turn' && !delivery.expires_at) return;
-    if (delivery.kind === 'reservation-end-reminder' && delivery.reservation_start > delivery.now) return;
+  const deliveries = await Promise.allSettled(rows.map(async job => {
+    // Close only this lease before invoking SMTP. A job abandoned earlier remains due after expiry.
+    const { rows: [delivery] } = await database.query(`
+      WITH started AS (
+        UPDATE laundry_notification_emails
+        SET next_attempt_at = NULL, attempts = attempts + 1
+        WHERE notification_id = $1 AND next_attempt_at = $2::timestamptz AND next_attempt_at > statement_timestamp()
+        RETURNING notification_id, attempts
+      ), details AS (
+        SELECT started.*, account.email, notice.kind,
+          coalesce(announcement.message, notice.message) AS message,
+          reservation.starts_at AS reservation_start, ${notificationDeliveryTiming}
+        FROM started
+        JOIN laundry_notifications notice ON notice.id = started.notification_id
+        JOIN users account ON account.id = notice.user_id
+        LEFT JOIN admin_announcements announcement ON announcement.id = notice.announcement_id
+        ${notificationDeliveryJoins}
+      )
+      SELECT * FROM details WHERE ${notificationEmailEligibility}`, [job.notification_id, job.lease_until]);
+    if (!delivery) return;
     try {
       await send(delivery.email, delivery.message, delivery);
     } catch (error) {
@@ -42,14 +49,16 @@ export async function dispatchNotificationEmails(database, send) {
       [delivery.notification_id, retryDelayMs, delivery.expires_at]);
     }
   }));
+  const failure = deliveries.find(delivery => delivery.status === 'rejected');
+  if (failure) throw failure.reason;
 }
 
-export function startNotificationEmails(database, send) {
+export function startNotificationEmails(database, send, onSuccess = () => {}) {
   if (!send) return async () => {};
   let current;
   const timer = setInterval(() => {
     if (current) return;
-    current = dispatchNotificationEmails(database, send).catch(() => {
+    current = dispatchNotificationEmails(database, send).then(() => onSuccess()).catch(() => {
       console.error('Could not process pending laundry notification emails.');
     }).finally(() => { current = null; });
   }, 2000);

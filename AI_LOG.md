@@ -4,6 +4,108 @@ This journal records the owner's requests, the assistant's work, and the checks 
 It adapts the Graffino session journal to the project's base setup.
 Add new entries at the top, in reverse chronological order.
 
+## 2026-12-01 · Recover interrupted notification delivery
+
+Tool: Codex (free-form chat prompt, regression tests and approved fix).
+
+What I asked for (briefly): Check two findings from the project evaluation
+and recover notifications affected by an expired Push subscription or a worker
+interruption before SMTP starts.
+
+What I received: The worker now queues email for relevant alerts pending on
+the last Push subscription when the provider rejects it with 404 or 410. The
+email worker uses an expiring lease before marking the SMTP attempt as
+started. Separate PostgreSQL tests reproduce both findings on the previous
+code and verify the new behavior with simulated Push and SMTP responses.
+[D-049](docs/agents/decisions/laundry-decisions.md#d-049--recover-laundry-notification-delivery-after-push-rejection-and-worker-interruption)
+records the updated delivery rules.
+
+What I did with it: I approved both changes and kept the existing policy
+for an unknown result after the SMTP attempt has been marked as started.
+
+## 2026-12-01 · Verify the hosted demonstration
+
+Tool: Codex (free-form chat prompt and owner testing).
+
+What I asked for (briefly): Give me a test sequence before bringing the
+deployment branch into `main`.
+
+What I received: A sequence for account recovery, Reservations, Live-queue,
+notifications, maintenance photos and worker health. The 53 backend tests,
+frontend build, ledger validation and Compose configuration checks passed.
+PostgreSQL integration checks covered migrations, authentication, Reservations
+and photo uploads on disposable databases. After the password reset fix, the
+authentication integration suite passed again. Chrome loaded the hosted
+sign-in screen from the home page and the direct access requests URL.
+
+What I did with it: I tested the Reservation and Live-queue workflow and
+received both Web Push and email for Live-queue. I submitted a maintenance
+report with a camera photo and opened and zoomed the photo from the report.
+The Administrator received a notification and Admin received email with Push
+alerts disabled. The resident received Web Push when the report was taken
+over and again when it was resolved. I asked to prepare `SUBMISSION.md`
+before the pull request.
+
+## 2026-12-01 · Restore password reset email on Vercel
+
+Tool: Codex (free-form chat prompt, diagnosis, approved fix and deployment).
+
+What I asked for (briefly): Find out why **Am uitat parola** accepted my
+request without an email reaching my inbox.
+
+What I received: Vercel reported an email error. The password update had
+reached a new deployment, and the public demo address was still serving the
+prior deployment. We promoted the new deployment and reproduced the failure.
+The API returned `202` before SMTP finished, and Vercel logged a reset failure
+under a later session request. Commit `7336e0d` registers the SMTP promise with
+`waitUntil` before returning the generic response and logs a fixed error category
+on failure. A new regression test failed before the fix and passed afterward.
+The fix was deployed and promoted to the public demo address.
+
+What I did with it: I approved the fix and its deployment. I requested a
+reset on the new version, received the email, changed the password and signed
+in with the new password.
+
+## 2026-12-01 · Restore the demo worker and verify Admin email
+
+Tool: Codex (free-form chat prompt and Docker Compose diagnosis).
+
+What I asked for (briefly): Explain why a new access request appeared in the
+app and no email arrived, then help restore the worker.
+
+What I received: Docker had stopped at the PostgreSQL CA certificate mount.
+The certificate was moved to the WSL file system and the new mount was
+verified. Recreating the worker exposed missing demonstration environment
+variables. The recovered launch script loaded saved SMTP and Web Push
+settings from Windows Credential Manager and prompted privately for the
+PostgreSQL and storage credentials. Docker reported a healthy worker on the
+new mount, and the Gmail SMTP authentication check passed.
+
+What I did with it: I supplied the required values in the terminal, then
+submitted a fresh test access request and confirmed that the Admin alert
+arrived in my inbox.
+
+## 2026-11-30 · Prepare and deploy the university demonstration
+
+Tool: Codex (free-form chat prompt, deployment planning and authorized rollout).
+
+What I asked for (briefly): Prepare an HTTPS deployment for the university
+demonstration using free services and a worker I can start when needed.
+
+What I received: The `feature/vercel-deployment` branch adds a Vercel deployment
+for the frontend and API, a separate Compose worker and private photo uploads
+backed by Supabase Storage. Migration 033 tracks temporary photo upload grants.
+The first hosted iterations corrected the Supabase integration password
+handling and configured direct browser links to load the frontend. The
+demonstration guide records environment setup, approved migration access and
+worker operation. [Deployment spec](docs/specs/0001-vercel-deployment/index.md)
+and [demonstration guide](docs/RELEASE.md).
+
+What I did with it: I approved one demonstration environment with synthetic
+data, a manually started worker and no paid subscription. I authorized the
+demonstration deployment and temporary project access for the initial
+database migrations. [D-048](docs/agents/DECISIONS.md#d-048--use-one-university-demonstration-environment).
+
 ## 2026-11-30 · Apply database migrations during local Compose startup
 
 Tool: Codex (free-form chat prompt, followed by the repository's build workflow).

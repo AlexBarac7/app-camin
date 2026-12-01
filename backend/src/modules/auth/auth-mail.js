@@ -1,6 +1,11 @@
 import nodemailer from 'nodemailer';
 
 const appName = 'Căminul Meu';
+const smtpErrorCodes = ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EENVELOPE', 'EMESSAGE', 'EPROTOCOL', 'EDNS', 'ECONNRESET'];
+
+export function smtpFailureCategory(error) {
+  return smtpErrorCodes.includes(error?.code) ? error.code : 'OTHER';
+}
 
 const invitation = {
   subject: 'Invitația ta în aplicația ' + appName,

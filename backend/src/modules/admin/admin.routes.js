@@ -1,6 +1,7 @@
 import { json, Router } from 'express';
 import { localOrigins, requireSession } from '../auth/auth.routes.js';
 import { accountRole, isTestAccount, testAdminEmail } from '../auth/account-roles.js';
+import { smtpFailureCategory } from '../auth/auth-mail.js';
 import { normalizeEmail } from '../auth/credentials.js';
 import {
   finishAccessRejection, finishInvitationDelivery, listAccessRequests, startAccessRejection, startInvitationDelivery,
@@ -66,7 +67,8 @@ export function adminRoutes(database, origins = localOrigins, appOrigin, { sendI
       let state = 'sent';
       try {
         await sendInvitation(attempt.email, link);
-      } catch {
+      } catch (error) {
+        console.error('Invitation SMTP failure:', smtpFailureCategory(error));
         state = 'failed';
       }
       const current = await finishInvitationDelivery(database, id, attempt.hash, state);

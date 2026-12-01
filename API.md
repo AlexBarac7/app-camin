@@ -151,13 +151,24 @@ data: {"day":"2026-12-01","open":true,"technicalStatus":"working","calendarVersi
 When present, `offer` contains `id`, `immediate`, `startsAt`, `endsAt` and
 `expiresAt`. `entry` is `null` when the caller has no entry for this machine.
 
+## Staged photos
+
+`POST /api/photo-uploads` accepts JSON `{purpose}` with `report` for a Resident
+or `announcement` for an Administrator. It returns `201` with `{id, uploadUrl,
+expiresAt}`. Send the raw file bytes to `uploadUrl` with `PUT` and no session
+cookie, then submit the grant ID with the report or announcement within 15
+minutes. Invalid input returns `400`, an invalid session or role returns `401`
+or `403`, eight outstanding grants returns `429`, and unavailable storage returns
+`503`. Each photo is limited to 10 MiB. Signed URLs are private credentials and
+should not be logged or shared.
+
 ## Maintenance reports
 
 | Method | Path | Access | Request and response |
 | --- | --- | --- | --- |
 | GET | `/api/laundry-reports` | Session | `200` with `{items}` for the caller's own reports. |
 | GET | `/api/laundry-reports/operator` | Operator | `200` with `{items}` across residents, including equipment state and revision when applicable. |
-| POST | `/api/laundry-reports` | Resident | JSON or multipart input. `201` with `{id}`. Invalid fields yield `400`. Unknown equipment yields `404`. Oversize photo yields `413`, invalid image `422`, and unavailable storage `503`. |
+| POST | `/api/laundry-reports` | Resident | JSON or multipart input. JSON may include `photoUploadId` for a staged photo. `201` with `{id}`. Invalid fields yield `400`. Unknown equipment or foreign grant yields `404`. An expired, unuploaded or already attached grant yields `409`. Oversize photo yields `413`, invalid image `422`, and unavailable storage `503`. |
 | GET | `/api/laundry-reports/:id/photo` | Author or Operator | `200` with private `image/jpeg`. Missing or inaccessible photo yields `404`. Storage failure yields `503`. |
 | POST | `/api/laundry-reports/:id/take` | Operator | `{priority}` with `low`, `normal` or `urgent`. `204` on success. |
 | POST | `/api/laundry-reports/:id/resolve` | Operator | For equipment reports, send `{machineRevision}` as the string returned by the operator list. General reports require no fields. `204` on success and `409` if untaken or the revision has changed. |
@@ -192,7 +203,7 @@ The API returns `201 Created` with the new report ID, for example `{"id":"18"}`.
 | PUT | `/api/notifications/push-subscription` | Session | Browser subscription `{endpoint, keys:{p256dh, auth}}`. `204`, `400` for invalid input, `409` for an endpoint owned by another account, or `503` if Push is unconfigured. |
 | DELETE | `/api/notifications/push-subscription` | Session | `{endpoint}`. `204` with `X-Push-Subscription-Removed: true` or `false`. Invalid endpoint yields `400`. |
 | GET | `/api/notifications/announcements` | Administrator | `200` array of the caller's announcements with `id`, `message`, `createdAt` and `photoIds`. |
-| POST | `/api/notifications/announcements` | Administrator | JSON `{requestId, message}`, or multipart with the same fields and up to four files in `photos` (10 MiB each). `201` with `{id}`, or `200` with the same ID on retry by the same author and request ID. Invalid input yields `400`, oversized file `413`, invalid image `422`, and unavailable storage `503`. |
+| POST | `/api/notifications/announcements` | Administrator | JSON `{requestId, message, photoUploadIds?}`, or multipart with the same fields and up to four files in `photos` (10 MiB each). `201` with `{id}`, or `200` with the same ID on retry by the same author and request ID. Invalid input yields `400`, foreign grant `404`, unavailable, expired or attached grant `409`, oversized file `413`, invalid image `422`, and unavailable storage `503`. |
 | GET | `/api/notifications/announcements/:id` | Administrator author | `200` with `{recipients}`, containing `{email, confirmedAt}` entries. Missing or inaccessible announcements yield `404`. |
 | GET | `/api/notifications/announcements/:id/photos/:photoId` | Administrator author or recipient | `200` with private `image/jpeg`. Missing or inaccessible photo yields `404`. Storage failure yields `503`. |
 

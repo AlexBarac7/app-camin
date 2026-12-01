@@ -26,6 +26,7 @@
 - PATTERN-023 · Store the timing in effect when a Reservation or offer is created · candidate
 - PATTERN-024 · Restore local Compose credentials from the operating system vault · candidate
 - PATTERN-025 · Gate local API startup on schema migrations · candidate
+- PATTERN-026 · Register password reset delivery before replying on Vercel · candidate
 
 ### [Laundry patterns](patterns/laundry-patterns.md)
 - PATTERN-016 · Rebuild the live queue view from committed state · candidate
@@ -198,3 +199,12 @@
   after the database accepts TCP connections. Pass the database settings to the
   job and start the API only once the job succeeds.
 - **Example:** [compose.yaml](../../compose.yaml).
+
+## PATTERN-026 · Register password reset delivery before replying on Vercel
+- **Status:** candidate
+- **How:** Pass Vercel's request lifetime hook through app composition. Register
+  the SMTP promise before sending the generic password reset response so the
+  response can finish while Vercel still tracks delivery. Log a fixed SMTP
+  error category if delivery fails.
+- **Example:** [Vercel entry point](../../backend/src/vercel.js),
+  [password reset route](../../backend/src/modules/auth/auth.routes.js).

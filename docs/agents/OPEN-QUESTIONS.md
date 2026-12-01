@@ -9,12 +9,12 @@
 <!-- graffino-agentic:end -->
 
 ## Index
-- Q-001 · What does app-camin do, and who uses it? · _investigating_
+- Q-001 · What does app-camin do, and who uses it? · _answered_
 - Q-002 · Which stack and runtime should the application use? · _answered_
 - Q-003 · Does this project include a visual interface? · _answered_
-- Q-004 · What is the repository remote and release process?
-- Q-005 · Which business rules and users should the product support?
-- Q-006 · Who manages the laundry catalog and with what permissions?
+- Q-004 · What is the repository remote and release process? · _answered_
+- Q-005 · Which business rules and users should the product support? · _answered_
+- Q-006 · Who manages the laundry catalog and with what permissions? · _answered_
 - Q-007 · What are the drying room's operating hours? · _answered_
 - Q-008 · What establishes whether equipment is occupied? · _answered_
 - Q-009 · How do reservations and Live-queue interact with the notebook? · _answered_
@@ -31,13 +31,16 @@
 ---
 
 ## Q-001 · What does app-camin do, and who uses it?
-- **Status:** investigating
+- **Status:** answered
 - **Blocks:** Product scope and domain vocabulary.
 - **Who answers:** Project owner
-- **Answer:** The owner described shared resource management for a student residence,
-  co-working hub or residential building: reservations, live queue, fair-use quotas,
-  no-show handling, maintenance tickets with photos and push notifications.
-  Exact users, roles and rules remain under investigation. See [INTERVIEW.md](../../INTERVIEW.md) for the documented residence practices.
+- **Answer:** The first version serves the residents of Căminul 3 in Sibiu.
+  It gives residents one place to reserve shared resources, communicate
+  with the residence Administrator, receive information from staff and
+  submit maintenance reports. The first reservable resources are described
+  in [Q-005](#q-005--which-business-rules-and-users-should-the-product-support).
+- **Evidence:** [INTERVIEW.md](../../INTERVIEW.md) records residence practices.
+- **Confirmed:** 2026-12-01
 
 ## Q-002 · Which stack and runtime should the application use?
 - **Status:** answered
@@ -57,19 +60,24 @@
 - **Confirmed:** 2026-11-12
 
 ## Q-004 · What is the repository remote and release process?
-- **Status:** open
+- **Status:** answered
 - **Blocks:** Upstream synchronization, deployment, and release commands.
 - **Who answers:** Project owner
-- **Owner input:** The GitHub remote and upstream are configured. The choice of
-  deployment platform, production configuration, and release process remain open.
+- **Answer:** The GitHub remote is configured. For this university project use one Vercel Hobby demonstration project and one Supabase Free project with synthetic data. A worker can run during demonstrations for scheduled jobs. Deployment requires the owner's authorization.
+- **Decision:** [D-048](DECISIONS.md#d-048--use-one-university-demonstration-environment).
+- **Owner follow-up (2026-12-01):** The owner will contact residents directly
+  and deferred the proposed pilot with announced laptop worker hours.
 
 ## Q-005 · Which business rules and users should the product support?
-- **Status:** open
-- **Blocks:** Rules for other resources and the remaining
-  notification events and recipients. The laundry attendance pilot is covered
-  by [Q-010](#q-010--how-are-no-shows-confirmed-and-handled).
+- **Status:** answered
 - **Who answers:** Project owner, after interviews
 - **Evidence:** [INTERVIEW.md](../../INTERVIEW.md) documents residence practices. [Q-013 and Q-014](questions/laundry-reports.md) cover the confirmed maintenance workflow.
+- **Answer:** The first version offers Reservations for
+  the laundry rooms and drying room. Other shared resources are freely
+  available and need no booking in this version. Rules for these resources
+  may be added in a future version. The current notification events and
+  recipients are sufficient for the pilot.
+- **Confirmed:** 2026-12-01
 - **Confirmed scope:** [D-022](decisions/admin-data.md#d-022--send-approved-invitations-by-email-and-let-residents-choose-an-eight-character-password)
   defines access requests and the three roles for the current pilot. The owner
   confirmed same-day Live-queue for washers and dryers, the duration and
@@ -90,20 +98,29 @@
   See [Issue #15](https://github.com/AlexBarac7/app-camin/issues/15).
 
 ## Q-006 · Who manages the laundry catalog and with what permissions?
-- **Status:** open
-- **Blocks:** Ongoing inventory updates and implementing catalog management.
+- **Status:** answered
 - **Who answers:** Project owner, after brainstorming and consulting the residence administrator.
 - **Owner input:** Both the administrator and admin should be able to change
   equipment status manually. For example, the administrator can mark equipment
   as defective while it is occupied or available.
-- **Pilot status changes:** D-022 gives Admin and Administrator equipment
-  operations and report management. Under D-019, operators can explicitly
-  confirm that a machine with an unconfirmed status works when resolving a report.
-- **To clarify:** Who confirms and publishes inventory updates, who can add, edit or
-  retire machines, what autonomy the residence administrator has, and whether
-  changes happen through the terminal or the application. See also
-  [Q-005](#q-005--which-business-rules-and-users-should-the-product-support)
-  for broader roles and product rules.
+- **Answer:** In the first version, maintain the equipment inventory through
+  versioned database migrations. Residents can browse the
+  catalog. Admin and Administrator can change equipment status, including
+  scheduling inspection, marking a machine defective and restoring it to
+  service. Both can take and resolve reports, view report photos, manage
+  laundry schedules and Reservation rules, correct strikes and view
+  Reservation history and statistics. The Administrator can publish
+  announcements. Admin manages access requests and invitations, grants or
+  revokes the Administrator role for existing accounts, and has access to
+  service status and the read-only database views.
+- **Future scope:** The owner wants the Administrator to edit inventory
+  without Admin confirmation if an inventory editor is added in a later
+  version.
+- **Evidence:** [Equipment status routes](../../backend/src/modules/laundry/condition.routes.js),
+  [report routes](../../backend/src/modules/laundry/reports.routes.js),
+  [announcement routes](../../backend/src/modules/notifications/announcements.routes.js),
+  [Admin routes](../../backend/src/modules/admin/admin.routes.js) and
+  [inventory migration](../../backend/migrations/003_laundry_inventory.sql).
 
 ## Q-007 · What are the drying room's operating hours?
 - **Status:** answered

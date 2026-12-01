@@ -503,7 +503,7 @@
   cancelled Reservations, early finishes, cycles shorter than 15 minutes
   and Reservations created after the reminder was due. After a worker
   restart, process an unsent reminder while use continues. Stop pending push
-  delivery at the end of use. Remove expired subscriptions. D-044 governs email.
+  delivery at the end of use. Remove expired subscriptions. D-049 governs email.
 - **Policy notices:** Publish one in-app notice to residents when an operator
   changes the weekly hours, a dated exception changes the effective hours, or
   an operator changes a rolling quota. Also enqueue Web Push for opted-in
@@ -519,7 +519,7 @@
   extended the same delivery to weekly hours.
 
 ## D-044 · Send push-eligible laundry notices by email without a registered device
-- **Status:** approved
+- **Status:** superseded-by D-049
 - **Rule:** Keep each notice in the application. For a push-eligible notice,
   select Web Push if the recipient has a registered subscription when the
   notice is created, or select email to the account address when they have
@@ -538,7 +538,6 @@
   account address.
 - **Evidence:** The owner confirmed the phone Push test and approved email
   fallback for all Web Push alert types that lacked it.
-- **Confirmed:** 2026-11-30
 
 ## D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable
 - **Status:** approved
@@ -554,7 +553,7 @@
   Apply the new threshold when the next new strike is evaluated and preserve
   existing suspensions. Short-use exemptions use the Reservation's confirmation
   window. The reminders, restoration hold and closing extension retain
-  their timing under D-032, D-043 and D-044.
+  their timing under D-032, D-043 and D-049.
 - **Interface:** Group the four settings on the existing Reservation history
   page. Show the configuration instructions only in the Administrator's
   in-app guide. Show residents the time limits applicable to their Reservations
@@ -562,9 +561,35 @@
 - **Policy notices:** For each save that changes values, publish one in-app
   notice per resident. Include only the changed values and explain that
   existing Reservations and offers keep their deadlines. Use Web Push or the
-  email fallback under D-044. Identical saves produce no further notice.
+  email fallback under D-049. Identical saves produce no further notice.
 - **Replaces:** The four fixed values specified in D-032 and D-043.
 - **Why:** Let the residence Administrator tune the pilot without redeploying
   or changing times already communicated to residents.
 - **Evidence:** Owner approved the ranges, permissions, guide visibility,
   timing for existing records and policy notices.
+
+## D-049 · Recover laundry notification delivery after Push rejection and worker interruption
+- **Status:** approved
+- **Date:** 2026-12-01
+- **Rule:** Keep each notice in the application. Queue Web Push if the recipient
+  has a registered subscription at creation, or one email to the account
+  address if none exist. Apply this to Reservation reminders and start alerts,
+  Live-queue offers, equipment and report alerts, announcements, and schedule,
+  exception and quota notices. D-037 governs access requests.
+- **Push fallback:** When the Push service returns 404 or 410 for the last
+  registered device, remove its subscription and queue one email per still
+  relevant notice awaiting delivery on that device. Keep this transition
+  atomic and retain any existing email job.
+- **Email delivery:** Reclaim an expired worker lease when the send has not
+  been marked as started. Mark the send just before invoking SMTP. Treat an
+  interrupted send after that mark as an unknown outcome and leave it closed.
+  Skip expired or inactive offers and reminders. Retry explicit temporary SMTP
+  rejections while a timed notice remains relevant and use up to three
+  attempts for notices without a deadline.
+- **Message:** Include the notice text and a link to the authenticated notice.
+  Photos and other attachments stay in the application.
+- **Why:** Deliver useful alerts after the last Push subscription expires and
+  recover interrupted work that has yet to reach SMTP.
+- **Evidence:** The owner approved fallback for the alerts affected by the
+  last expired subscription and recovery before SMTP on 2026-12-01.
+- **Confirmed:** 2026-12-01

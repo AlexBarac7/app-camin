@@ -5,7 +5,8 @@ import { localOrigins, requireSession } from '../auth/auth.routes.js';
 import { operatorAccountsSql, roleQueryValues } from '../auth/account-roles.js';
 import { notifyReport } from '../notifications/laundry-notifications.js';
 import { applyEquipmentCondition, lockEquipment } from './condition.routes.js';
-import { photoByteLimit, resizeReportPhoto } from './report-photos.js';
+import { photoByteLimit, resizeReportPhoto, sendReportPhoto } from './report-photos.js';
+import { lockPhotoGrants, PhotoUploadError, prepareGrantPhoto, validGrantIds } from './photo-uploads.js';
 
 const categories = new Set(['plumbing', 'electrical', 'furniture', 'cleaning', 'other']);
 const priorities = new Set(['low', 'normal', 'urgent']);
@@ -130,7 +131,7 @@ async function listReports(database, residentId) {
   return { items: rows };
 }
 
-export function reportRoutes(database, origins = localOrigins, photos) {
+export function reportRoutes(database, origins = localOrigins, photos, staging) {
   const router = Router();
   const resident = requireSession(database);
   const operator = requireSession(database, { manageEquipment: true });
@@ -159,20 +160,19 @@ export function reportRoutes(database, origins = localOrigins, photos) {
     [...roleQueryValues(req.app.locals.testAccounts), id, res.locals.account.id]);
     if (!report) return res.sendStatus(404);
     if (!photos) return res.sendStatus(503);
-    let image;
-    try {
-      image = await photos.get(report.photo_key);
-    } catch {
-      return res.sendStatus(503);
-    }
-    if (!image) return res.sendStatus(503);
-    res.set('X-Content-Type-Options', 'nosniff').type('image/jpeg').send(image);
+    await sendReportPhoto(res, photos, report.photo_key);
   });
   router.post('/', resident, write, authorizeSubmission, reportBody, async (req, res) => {
     const input = reportInput(req.body);
     if (!input) return res.sendStatus(400);
+    const grantId = req.body?.photoUploadId;
+    if (grantId !== undefined && (!validGrantIds([grantId], 1) || req.file)) return res.sendStatus(400);
 
     let photoKey;
+    if (grantId !== undefined) {
+      try { photoKey = await prepareGrantPhoto(database, staging, photos, grantId, res.locals.account.id, 'report'); }
+      catch (error) { if (error instanceof PhotoUploadError) return res.sendStatus(error.status); throw error; }
+    }
     if (req.file) {
       let image;
       try {
@@ -191,18 +191,20 @@ export function reportRoutes(database, origins = localOrigins, photos) {
     }
     let id;
     try {
-      id = await writeReport(database,
-        client => submitReport(client, input, res.locals.account.id, photoKey, req.app.locals.testAccounts));
+      id = await writeReport(database, async client => {
+        if (grantId !== undefined) await lockPhotoGrants(client, [grantId], res.locals.account.id, 'report');
+        const reportId = await submitReport(client, input, res.locals.account.id, photoKey, req.app.locals.testAccounts);
+        if (reportId && grantId !== undefined) await client.query(
+          'UPDATE photo_upload_grants SET report_id = $2 WHERE id = $1', [grantId, reportId]);
+        return reportId;
+      });
     } catch (error) {
-      if (photoKey) {
-        // If COMMIT was interrupted, keep any photo referenced by a committed report.
-        await database.query('SELECT 1 FROM laundry_reports WHERE photo_key = $1', [photoKey])
-          .then(result => result.rowCount === 0 && photos.remove(photoKey)).catch(() => {});
-      }
+      // A failed COMMIT response does not prove that the transaction rolled back.
+      if (error instanceof PhotoUploadError) return res.sendStatus(error.status);
       throw error;
     }
     if (id === null) {
-      if (photoKey) await photos.remove(photoKey).catch(() => {});
+      if (photoKey && grantId === undefined) await photos.remove(photoKey).catch(() => {});
       return res.sendStatus(404);
     }
     res.status(201).json({ id });

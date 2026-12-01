@@ -20,10 +20,11 @@
 
 ## PATTERN-018 · Retry reminder email only after an explicit temporary rejection
 - **Status:** candidate
-- **How:** Persist a single delivery per notice. Claim it in PostgreSQL
-  before contacting SMTP so another worker cannot send it. Requeue an
-  explicit temporary rejection only if the reminder will still be useful.
-  An unknown SMTP result leaves the claim closed to avoid duplicate email.
+- **How:** Persist a single delivery per notice. Give the worker an expiring
+  lease and check that it still owns the lease when marking SMTP as started.
+  A lease that expires before that mark is available to another worker.
+  Once marked, requeue an explicit temporary rejection while the notice is
+  still useful. An unknown SMTP result leaves the send closed.
 - **Example:** backend/src/modules/notifications/notification-email.js.
 
 ## PATTERN-020 · Evaluate rolling usage quotas at interval boundaries
@@ -39,6 +40,7 @@
 - **Status:** candidate
 - **How:** Create notices, per-subscription push jobs and fallback email jobs
   in one SQL statement. Use the same subscriptions to decide both branches.
-  Store one email job per notice and keep the channel choice fixed when
-  subscriptions change after the notice is created.
+  When the provider rejects the last stored subscription, move relevant
+  pending deliveries to email in the same transaction that removes it.
+  Keep one email job per notice.
 - **Example:** backend/src/modules/notifications/notification-delivery.js.

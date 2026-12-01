@@ -11,6 +11,7 @@
 - D-006 · Activate local resident accounts by invitation · _superseded-by D-021_
 - D-008 · Limit browser access to service status to one explicitly authorized account · _superseded-by D-021_
 - D-005 · Apply versioned PostgreSQL migrations explicitly · _superseded-by D-046_
+- D-047 · Host and release the noncommercial pilot within free plans · _superseded-by D-048_
 
 ### [Admin data](decisions/admin-data.md)
 - D-012 · Restrict administrative data views to the authorized operator · _superseded-by D-021_
@@ -26,6 +27,7 @@
 - D-035 · Remind residents 15 minutes before laundry use ends · _superseded-by D-042_
 - D-036 · Send the end-of-use reminder by email without a registered push device · _superseded-by D-044_
 - D-042 · Let operators configure the laundry schedule and notify residents of changes · _superseded-by D-043_
+- D-044 · Send push-eligible laundry notices by email without a registered device · _superseded-by D-049_
 
 ---
 
@@ -63,4 +65,25 @@
   [migration journal](../../AI_LOG.md#2026-11-21--p20-project-brief-and-postgresql-migrations)
   and [migration runner](../../backend/src/migrations.js). The owner
   reconfirmed the decision on 2026-11-27.
+- **Source:** user · confidence high
+
+## D-047 · Host and release the noncommercial pilot within free plans
+- **Status:** superseded-by D-048
+- **Date:** 2026-11-30
+- **Rule:** Host the frontend and Express API on Vercel Hobby Services under
+  one custom HTTPS origin per environment. Use separate Supabase Free
+  PostgreSQL 17 and private Storage projects in Frankfurt for rehearsal and
+  production. Run the worker on an existing Linux Docker host and use
+  Resend Free SMTP. Rehearsal uses test data. Production starts with approved
+  inventory and explicit Admin setup. An authorized operator releases a
+  verified commit using the versioned runbook, applying migrations before
+  replacing the worker and promoting the Vercel deployment.
+- **Why:** The pilot needs timely background jobs, isolated verification and
+  a repeatable release without new recurring costs.
+- **Rejected:** The existing polling cadence needs a paid Render worker and
+  exceeds the monthly Neon Free compute allowance. An on demand worker suits
+  rehearsal but cannot cover unsupervised pilot reminders.
+- **Evidence:** The owner approved the [Vercel deployment spec](../specs/0001-vercel-deployment/index.md)
+  and the associated [Q-004](OPEN-QUESTIONS.md#q-004--what-is-the-repository-remote-and-release-process)
+  answer.
 - **Source:** user · confidence high

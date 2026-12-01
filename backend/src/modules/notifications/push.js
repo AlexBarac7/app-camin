@@ -1,5 +1,6 @@
 import { sendNotification } from 'web-push';
-import { notificationDeliveryJoins, notificationDeliveryTiming } from './notification-delivery.js';
+import { transaction } from '../../db.js';
+import { notificationDeliveryJoins, notificationDeliveryTiming, notificationEmailEligibility } from './notification-delivery.js';
 
 const reservationDay = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Bucharest', dateStyle: 'short',
@@ -52,6 +53,33 @@ export async function deliverPush(delivery, send) {
   }
 }
 
+function removeExpiredSubscription(database, delivery) {
+  return transaction(database, async client => {
+    // Concurrent removals for the same recipient must agree which device was last.
+    await client.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [delivery.user_id]);
+    // The statement snapshot includes the pending jobs and the revoked subscription.
+    await client.query(`
+      WITH revoked AS (
+        DELETE FROM push_subscriptions WHERE id = $1 AND p256dh = $2 AND auth = $3
+        RETURNING id, user_id
+      ), pending AS (
+        SELECT notice.id, notice.kind, reservation.starts_at AS reservation_start, ${notificationDeliveryTiming}
+        FROM revoked JOIN push_deliveries delivery ON delivery.subscription_id = revoked.id
+        JOIN laundry_notifications notice ON notice.id = delivery.notification_id
+        ${notificationDeliveryJoins}
+        WHERE $4::boolean AND notice.kind <> 'access-request'
+          AND NOT EXISTS (
+            SELECT 1 FROM push_subscriptions other
+            WHERE other.user_id = revoked.user_id AND other.id <> revoked.id
+          )
+      )
+      INSERT INTO laundry_notification_emails (notification_id, next_attempt_at)
+      SELECT id, now FROM pending WHERE ${notificationEmailEligibility}
+      ON CONFLICT (notification_id) DO NOTHING`,
+    [delivery.subscription_id, delivery.p256dh, delivery.auth, pushEndpoint(delivery.endpoint)]);
+  });
+}
+
 export async function dispatchPushDeliveries(database, send) {
   const { rows } = await database.query(`
     WITH due AS (
@@ -64,7 +92,7 @@ export async function dispatchPushDeliveries(database, send) {
       FROM due WHERE delivery.notification_id = due.notification_id AND delivery.subscription_id = due.subscription_id
       RETURNING delivery.*
     )
-    SELECT leased.*, subscription.endpoint, subscription.p256dh, subscription.auth,
+    SELECT leased.*, subscription.user_id, subscription.endpoint, subscription.p256dh, subscription.auth,
       (SELECT count(*)::integer FROM laundry_notifications notice
        WHERE notice.user_id = subscription.user_id AND notice.read_at IS NULL) AS unread_count,
       notice.reservation_id, notice.kind, notice.message, notice.machine_id, machine.room, reservation.starts_at AS reservation_start,
@@ -76,8 +104,7 @@ export async function dispatchPushDeliveries(database, send) {
   await Promise.all(rows.map(async delivery => {
     const result = await deliverPush(delivery, send);
     if (result === 'unsubscribe') {
-      await database.query('DELETE FROM push_subscriptions WHERE id = $1 AND p256dh = $2 AND auth = $3',
-        [delivery.subscription_id, delivery.p256dh, delivery.auth]);
+      await removeExpiredSubscription(database, delivery);
     }
     if (result === 'retry') {
       await database.query(`
@@ -92,14 +119,14 @@ export async function dispatchPushDeliveries(database, send) {
   }));
 }
 
-export function startPushDelivery(database, vapidDetails) {
+export function startPushDelivery(database, vapidDetails, onSuccess = () => {}) {
   if (!vapidDetails) return async () => {};
   const send = (subscription, payload, options) =>
     sendNotification(subscription, payload, { ...options, vapidDetails });
   let current;
   const timer = setInterval(() => {
     if (current) return;
-    current = dispatchPushDeliveries(database, send).catch(() => {
+    current = dispatchPushDeliveries(database, send).then(() => onSuccess()).catch(() => {
       console.error('Could not process pending Web Push deliveries.');
     }).finally(() => { current = null; });
   }, 2000);
