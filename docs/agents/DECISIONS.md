@@ -35,10 +35,10 @@
 - D-039 · Apply separate rolling usage quotas for washers and dryers · [Laundry decisions](decisions/laundry-decisions.md)
 - D-040 · Show residents their quota in the equipment calendar · [Laundry decisions](decisions/laundry-decisions.md)
 - D-043 · Let operators configure the laundry schedule and notify residents of changes · [Laundry decisions](decisions/laundry-decisions.md)
-- D-044 · Send push-eligible laundry notices by email without a registered device · [Laundry decisions](decisions/laundry-decisions.md)
 - D-045 · Make laundry confirmation, strike threshold, handover and Live-queue timing configurable · [Laundry decisions](decisions/laundry-decisions.md)
 - D-046 · Apply versioned PostgreSQL migrations at local Compose startup
 - D-048 · Use one university demonstration environment
+- D-049 · Recover laundry notification delivery after Push rejection and worker interruption · [Laundry decisions](decisions/laundry-decisions.md)
 
 ---
 

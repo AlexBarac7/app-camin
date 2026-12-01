@@ -27,6 +27,7 @@
 - D-035 · Remind residents 15 minutes before laundry use ends · _superseded-by D-042_
 - D-036 · Send the end-of-use reminder by email without a registered push device · _superseded-by D-044_
 - D-042 · Let operators configure the laundry schedule and notify residents of changes · _superseded-by D-043_
+- D-044 · Send push-eligible laundry notices by email without a registered device · _superseded-by D-049_
 
 ---
 

@@ -82,10 +82,12 @@ for the selected dates. The named resident ranking is restricted to operators.
 ## Notifications and delivery
 
 Writes create inbox notices and queue their deliveries in the same transaction.
-For Push-eligible notices, the subscription snapshot determines whether to queue
-Web Push or one fallback email. Both workers check the timing and state of offers
-and Reservation reminders. New access requests have a dedicated Admin email
-queue. See [D-044](decisions/laundry-decisions.md#d-044--send-push-eligible-laundry-notices-by-email-without-a-registered-device).
+For Push-eligible notices, the subscription snapshot determines the initial
+choice of Web Push or email. A 404 or 410 from the last subscription moves
+its pending, relevant notices to email. The email worker can reclaim a lease
+that expires before it marks SMTP as started. Both workers check the timing
+and state of offers and Reservation reminders. New access requests have a
+dedicated Admin email queue. [D-049](decisions/laundry-decisions.md#d-049--recover-laundry-notification-delivery-after-push-rejection-and-worker-interruption).
 Web Push links to an authenticated notice or calendar. Signing out detaches the
 device from the account. Signing back in to that account can reuse the browser
 subscription while permission is granted.

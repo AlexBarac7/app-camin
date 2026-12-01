@@ -2248,4 +2248,88 @@ test('operator statistics on disposable PostgreSQL', async t => {
     assert.equal(latest[1].message, 'Regulile de rezervare s-au schimbat (oferta Live-queue: 7 min). ' +
       'Rezervările și ofertele deja emise își păstrează termenele.');
   });
+
+  await t.test('an expired last Push subscription queues current alerts for email once', async () => {
+    const { notifyReservation } = await import('../src/modules/notifications/laundry-notifications.js');
+    await db.query("UPDATE push_deliveries SET next_attempt_at = 'infinity'");
+    const single = await account('fallback-expired-device');
+    const multiple = await account('fallback-other-device');
+    const now = new Date();
+    let deliveryClock = now;
+    const deliveryDb = databaseWithClock(db, () => deliveryClock);
+    const deadEndpoint = suffix => 'https://fcm.googleapis.com/fcm/send/fallback-dead-' + suffix;
+    const liveEndpoint = 'https://fcm.googleapis.com/fcm/send/fallback-live';
+    await db.query(`
+      INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+      VALUES ($1, $2, 'fixture', 'fixture'), ($3, $4, 'fixture', 'fixture'), ($3, $5, 'fixture', 'fixture')`,
+    [single.id, deadEndpoint('single'), multiple.id, deadEndpoint('multiple'), liveEndpoint]);
+    const { rows: [machine] } = await db.query('SELECT * FROM laundry_machines WHERE id = $1', [machines.washer]);
+    const reminder = async (resident, startsIn) => {
+      const { rows: [reservation] } = await db.query(`
+        INSERT INTO laundry_reservations (machine_id, user_id, starts_at, use_ends_at, ends_at)
+        VALUES ($1, $2, $3, $4, $5) RETURNING id, user_id`,
+      [machine.id, resident.id, new Date(+now + startsIn), new Date(+now + startsIn + 30 * 60_000),
+        new Date(+now + startsIn + 40 * 60_000)]);
+      return notifyReservation(db, machine, reservation, 'reservation-reminder', 'Test reminder.', now);
+    };
+    const expiredDuringPush = await reminder(single, 2000);
+    const first = await reminder(single, 5 * 60_000);
+    const second = await reminder(single, 6 * 60_000);
+    const otherDevice = await reminder(multiple, 7 * 60_000);
+    const notices = [expiredDuringPush, first, second, otherDevice];
+    await db.query('UPDATE push_deliveries SET next_attempt_at = $2 WHERE notification_id = ANY($1)', [notices, now]);
+    const fallbackJobs = () => db.query(`
+      SELECT notification_id FROM laundry_notification_emails WHERE notification_id = ANY($1) ORDER BY notification_id`,
+    [notices]).then(result => result.rows.map(row => row.notification_id));
+    assert.deepEqual(await fallbackJobs(), []);
+
+    await dispatchPushDeliveries(deliveryDb, async target => {
+      deliveryClock = new Date(+now + 3000);
+      if (target.endpoint !== liveEndpoint) {
+        throw Object.assign(new Error('Fixture expired subscription'), { statusCode: target.endpoint === deadEndpoint('single') ? 410 : 404 });
+      }
+    });
+    await dispatchPushDeliveries(deliveryDb, async () => assert.fail('No Push jobs should remain for these notices.'));
+    assert.deepEqual(await fallbackJobs(), [first, second]);
+    const { rows: subscriptions } = await db.query('SELECT endpoint FROM push_subscriptions WHERE user_id = ANY($1)',
+      [[single.id, multiple.id]]);
+    assert.deepEqual(subscriptions, [{ endpoint: liveEndpoint }]);
+  });
+
+  await t.test('an abandoned email lease is recovered and an unknown SMTP result is not retried', async () => {
+    const { dispatchNotificationEmails } = await import('../src/modules/notifications/notification-email.js');
+    await db.query('UPDATE laundry_notification_emails SET next_attempt_at = NULL');
+    const resident = await account('fallback-abandoned-email');
+    const now = new Date();
+    let deliveryClock = now;
+    const deliveryDb = databaseWithClock(db, () => deliveryClock);
+    const { rows: [{ id }] } = await db.query(`
+      INSERT INTO laundry_notifications (user_id, kind, message, created_at)
+      VALUES ($1, 'laundry-policy', 'Test email.', $2) RETURNING id`, [resident.id, now]);
+    await db.query('INSERT INTO laundry_notification_emails (notification_id, next_attempt_at) VALUES ($1, $2)', [id, now]);
+    const attempts = [];
+    const send = async (_to, _message, delivery) => {
+      attempts.push(delivery.notification_id);
+      throw new Error('Fixture unknown SMTP result');
+    };
+    let queries = 0;
+    const interrupted = {
+      ...deliveryDb,
+      query(sql, parameters) {
+        if (++queries === 2) throw new Error('Fixture worker stopped before SMTP');
+        return deliveryDb.query(sql, parameters);
+      },
+    };
+    await assert.rejects(dispatchNotificationEmails(interrupted, send), /stopped before SMTP/);
+    await dispatchNotificationEmails(deliveryDb, send);
+    assert.deepEqual(attempts, []);
+
+    deliveryClock = new Date(+now + 120_000);
+    await Promise.all([dispatchNotificationEmails(deliveryDb, send), dispatchNotificationEmails(deliveryDb, send)]);
+    deliveryClock = new Date(+now + 240_000);
+    await dispatchNotificationEmails(deliveryDb, send);
+    assert.deepEqual(attempts, [id]);
+    const { rows: [job] } = await db.query('SELECT attempts, next_attempt_at FROM laundry_notification_emails WHERE notification_id = $1', [id]);
+    assert.deepEqual(job, { attempts: 1, next_attempt_at: null });
+  });
 });

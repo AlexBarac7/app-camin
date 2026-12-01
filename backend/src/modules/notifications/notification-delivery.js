@@ -32,3 +32,8 @@ export const notificationDeliveryTiming = `
         AND reservation.confirmed_at IS NULL AND reservation.attendance_excused_at IS NULL)
     ) THEN 'pending' END
   ) AS offer_status, statement_timestamp() AS now`;
+
+export const notificationEmailEligibility = `
+  (expires_at IS NULL OR (expires_at > now AND offer_status = 'pending'))
+  AND (kind <> 'queue-turn' OR expires_at IS NOT NULL)
+  AND (kind <> 'reservation-end-reminder' OR reservation_start IS NULL OR reservation_start <= now)`;

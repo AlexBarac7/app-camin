@@ -118,7 +118,7 @@
   current session return 401. Residents receive 403.
 - **Notifications:** When a PUT changes values, save the rules and enqueue
   one policy notice per resident in the same transaction. Each notice lists
-  the changed values and uses the delivery rules in D-044. Identical PUTs
+  the changed values and uses the delivery rules in D-049. Identical PUTs
   enqueue no notices.
 - **Calendar:** In addition to C-005, returns `handoverMinutes` for new
   Reservations. The Reservation's own `confirmBy`, when present, uses its
