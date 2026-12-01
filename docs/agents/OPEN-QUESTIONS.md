@@ -107,16 +107,15 @@
   versioned database migrations. Residents can browse the
   catalog. Admin and Administrator can change equipment status, including
   scheduling inspection, marking a machine defective and restoring it to
-  service. Both can take and resolve reports, view report photos, publish
-  announcements, manage laundry schedules and Reservation rules, correct
-  strikes and view Reservation history and statistics. Admin also manages
-  access requests and invitations, grants or revokes the Administrator role
-  for existing accounts, and has access to service status and the read-only
-  database views.
+  service. Both can take and resolve reports, view report photos, manage
+  laundry schedules and Reservation rules, correct strikes and view
+  Reservation history and statistics. The Administrator can publish
+  announcements. Admin manages access requests and invitations, grants or
+  revokes the Administrator role for existing accounts, and has access to
+  service status and the read-only database views.
 - **Future scope:** The owner wants the Administrator to edit inventory
   without Admin confirmation if an inventory editor is added in a later
   version.
-- **Confirmed:** 2026-12-01
 - **Evidence:** [Equipment status routes](../../backend/src/modules/laundry/condition.routes.js),
   [report routes](../../backend/src/modules/laundry/reports.routes.js),
   [announcement routes](../../backend/src/modules/notifications/announcements.routes.js),
